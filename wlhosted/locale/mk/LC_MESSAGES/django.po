@@ -5,14 +5,14 @@
 # Draga Stavreska <draga.stavreska@f5tech.mk>, 2023.
 # "Kristijan \"Fremen\" Velkovski" <me@krisfremen.com>, 2025.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
+# stojkovskistefan <stefanstojkovski@gmail.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-11-27 19:40-0600\n"
-"PO-Revision-Date: 2026-05-30 00:36+0000\n"
-"Last-Translator: Automatic translation add-on <noreply-addon-"
-"autotranslate@weblate.org>\n"
+"PO-Revision-Date: 2026-11-30 03:51+0000\n"
+"Last-Translator: stojkovskistefan <stefanstojkovski@gmail.com>\n"
 "Language-Team: Macedonian <https://hosted.weblate.org/projects/weblate/"
 "hosted/mk/>\n"
 "Language: mk\n"
@@ -20,11 +20,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n==1 || n%10==1 ? 0 : 1;\n"
-"X-Generator: Weblate 2026.6.dev0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 #: wlhosted/integrations/forms.py:43
 msgid "E-mail"
-msgstr ""
+msgstr "Е-пошта"
 
 #: wlhosted/integrations/forms.py:45
 msgid "Full name"
@@ -32,104 +32,102 @@ msgstr "Целосно име"
 
 #: wlhosted/integrations/forms.py:54
 msgid "Billing"
-msgstr ""
+msgstr "Наплата"
 
 #: wlhosted/integrations/forms.py:55
 msgid "Choose the billing plan you want to update"
-msgstr ""
+msgstr "Изберете го планот за наплата што сакате да го ажурирате"
 
 #: wlhosted/integrations/forms.py:56
 msgid "Create new billing plan"
-msgstr ""
+msgstr "Создај нов план за наплата"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
-msgstr ""
+msgstr "<strong>Континуирана</strong> локализација на веб"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:7
 msgid "Sign in here to access our services:"
-msgstr ""
+msgstr "Најавете се тука за пристап до нашите услуги:"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:14
 msgid "Weblate customer care portal"
-msgstr ""
+msgstr "Портал за поддршка на корисници на Weblate"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:17
 msgid "Weblate commercial services management"
-msgstr ""
+msgstr "Управување со комерцијалните услуги на Weblate"
 
 #: wlhosted/integrations/templates/hosted/create.html:7
 msgid "Create billing plan"
-msgstr ""
+msgstr "Создај план за наплата"
 
 #: wlhosted/integrations/templates/hosted/create.html:17
 msgid "New billing plan"
-msgstr ""
+msgstr "Нов план за наплата"
 
 #: wlhosted/integrations/templates/hosted/create.html:19
 msgid "Please choose a hosting plan that fits the size of your project."
-msgstr ""
+msgstr "Изберете план за хостирање што одговара на големината на Вашиот проект."
 
 #: wlhosted/integrations/templates/hosted/create.html:24
 msgid "Current billing status"
-msgstr ""
+msgstr "Тековна состојба на наплатата"
 
 #: wlhosted/integrations/templates/hosted/create.html:46
 msgid "Too small for your project."
-msgstr ""
+msgstr "Премал за Вашиот проект."
 
 #: wlhosted/integrations/templates/hosted/create.html:46
 msgid "Too small"
-msgstr ""
+msgstr "Премал"
 
 #: wlhosted/integrations/templates/hosted/create.html:48
 msgid "Selected plan"
-msgstr ""
+msgstr "Избран план"
 
 #: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Current plan"
-msgstr ""
+msgstr "Тековен план"
 
 #: wlhosted/integrations/templates/hosted/create.html:56
 msgid "Hosted strings limit"
-msgstr ""
+msgstr "Ограничување на хостирани низи"
 
 #: wlhosted/integrations/templates/hosted/create.html:61
 #: wlhosted/integrations/templates/hosted/create.html:71
 #: wlhosted/integrations/templates/hosted/create.html:81
 #: wlhosted/integrations/templates/hosted/create.html:91
 msgid "Unlimited"
-msgstr ""
+msgstr "Неограничено"
 
 #: wlhosted/integrations/templates/hosted/create.html:66
 msgid "Source strings limit"
-msgstr ""
+msgstr "Ограничување на изворни низи"
 
 #: wlhosted/integrations/templates/hosted/create.html:76
 msgid "Languages limit"
-msgstr ""
+msgstr "Ограничување на јазици"
 
 #: wlhosted/integrations/templates/hosted/create.html:86
-#, fuzzy
-#| msgid "Subject"
 msgid "Projects limit"
-msgstr "Предмет"
+msgstr "Ограничување на проекти"
 
 #: wlhosted/integrations/templates/hosted/create.html:109
 #, python-format
 msgid "%(price)s EUR / month"
-msgstr ""
+msgstr "%(price)s EUR / месец"
 
 #: wlhosted/integrations/templates/hosted/create.html:111
 #: wlhosted/integrations/templates/hosted/create.html:122
 #, python-format
 msgid "%(price)s EUR including VAT"
-msgstr ""
+msgstr "%(price)s EUR со вклучен ДДВ"
 
 #: wlhosted/integrations/templates/hosted/create.html:120
 #, python-format
 msgid "%(price)s EUR / year"
-msgstr ""
+msgstr "%(price)s EUR / година"
 
 #: wlhosted/integrations/templates/hosted/create.html:133
 msgid ""
@@ -137,67 +135,75 @@ msgid ""
 "source string is a text unit defined in a translation format, it can be a "
 "word, sentence or paragraph."
 msgstr ""
+"Цената се пресметува според бројот на изворни низи и целни јазици. Изворната "
+"низа е текстуална единица дефинирана во преведувачкиот формат и може да биде "
+"збор, реченица или пасус."
 
 #: wlhosted/integrations/templates/hosted/create.html:136
 msgid "All listed prices exclude VAT."
-msgstr ""
+msgstr "Сите наведени цени се без ДДВ."
 
 #: wlhosted/integrations/templates/hosted/create.html:137
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr ""
+"На крајните корисници од ЕУ и на чешките компании ќе им се наплати "
+"дополнителен ДДВ од 21%%."
 
 #: wlhosted/integrations/templates/hosted/create.html:138
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr ""
+"За фактурите издадени на компании во ЕУ се применува обратно оданочување."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:6
 msgid "Thank you for the payment, your billing is now paid."
-msgstr ""
+msgstr "Ви благодариме за плаќањето, Вашата наплата сега е подмирена."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:8
 msgid "This billing plan covers following projects:"
-msgstr ""
+msgstr "Овој план за наплата ги опфаќа следните проекти:"
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:19
 msgid "Check your billing status"
-msgstr ""
+msgstr "Проверете го статусот на наплатата"
 
 #: wlhosted/integrations/templates/mail/billing_paid_subject.txt:2
 msgid "Your billing plan was paid"
-msgstr ""
+msgstr "Вашиот план за наплата е платен"
 
 #: wlhosted/integrations/views.py:264
 msgid "No matching payment found."
-msgstr ""
+msgstr "Не е пронајдено соодветно плаќање."
 
 #: wlhosted/integrations/views.py:272
 msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr ""
+msgstr "Ви благодариме што купивте план за хостирање, сега е активен."
 
 #: wlhosted/integrations/views.py:280
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr ""
+"Ви благодариме што купивте план за хостирање, плаќањето е во тек и ќе се "
+"обработи во позадина."
 
 #: wlhosted/integrations/views.py:293
 msgid "The payment was rejected: {}"
-msgstr ""
+msgstr "Плаќањето е одбиено: {}"
 
 #: wlhosted/integrations/views.py:294
 msgid "Unknown reason"
-msgstr ""
+msgstr "Непозната причина"
 
 #: wlhosted/integrations/views.py:310
 msgid "Payments are temporarily inactive."
-msgstr ""
+msgstr "Плаќањата се привремено исклучени."
 
 #: wlhosted/payments/backends.py:160
 msgid "IBAN bank transfer"
-msgstr ""
+msgstr "Банкарски трансфер со IBAN"
 
 #: wlhosted/payments/backends.py:168
 msgid "Payment card"
@@ -205,109 +211,114 @@ msgstr "Картица за плаќање"
 
 #: wlhosted/payments/models.py:86
 msgid "European VAT ID"
-msgstr ""
+msgstr "Европски ДДВ број"
 
 #: wlhosted/payments/models.py:88
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr ""
+"Внесете ДДВ број од Европската Унија, оставете празно ако не се однесува на "
+"вас."
 
 #: wlhosted/payments/models.py:102
 msgid "Tax registration"
-msgstr ""
+msgstr "Даночна регистрација"
 
 #: wlhosted/payments/models.py:104
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr ""
+"Внесете ја Вашата даночна регистрација ако треба да се појави на фактурата."
 
 #: wlhosted/payments/models.py:110
 msgid "Company or individual name"
-msgstr ""
+msgstr "Име на компанија или лице"
 
 #: wlhosted/payments/models.py:115
 msgid "Address"
-msgstr ""
+msgstr "Адреса"
 
 #: wlhosted/payments/models.py:120
 msgid "Additional address information"
-msgstr ""
+msgstr "Дополнителни информации за адресата"
 
 #: wlhosted/payments/models.py:126
 msgid "Postcode and city"
-msgstr ""
+msgstr "Поштенски број и град"
 
 #: wlhosted/payments/models.py:131
 msgid "Postcode"
-msgstr ""
+msgstr "Поштенски број"
 
 #: wlhosted/payments/models.py:135
 msgid "Country"
-msgstr ""
+msgstr "Држава"
 
 #: wlhosted/payments/models.py:193
 msgid "The country has to match your VAT code"
-msgstr ""
+msgstr "Државата мора да одговара на Вашиот ДДВ број"
 
 #: wlhosted/payments/models.py:212
 msgid "Annual"
-msgstr ""
+msgstr "Годишно"
 
 #: wlhosted/payments/models.py:213
 msgid "Biannual"
-msgstr ""
+msgstr "Полугодишно"
 
 #: wlhosted/payments/models.py:214
 msgid "Quarterly"
-msgstr ""
+msgstr "Квартално"
 
 #: wlhosted/payments/models.py:215
 msgid "Monthly"
-msgstr ""
+msgstr "Месечно"
 
 #: wlhosted/payments/models.py:216
 msgid "One-time"
-msgstr ""
+msgstr "Еднократно"
 
 #: wlhosted/payments/models.py:255
 msgctxt "Payment state"
 msgid "New payment"
-msgstr ""
+msgstr "Ново плаќање"
 
 #: wlhosted/payments/models.py:256
 msgctxt "Payment state"
 msgid "Awaiting payment"
-msgstr ""
+msgstr "Се чека плаќање"
 
 #: wlhosted/payments/models.py:257
 msgctxt "Payment state"
 msgid "Payment rejected"
-msgstr ""
+msgstr "Плаќањето е одбиено"
 
 #: wlhosted/payments/models.py:258
 msgctxt "Payment state"
 msgid "Payment accepted"
-msgstr ""
+msgstr "Плаќањето е прифатено"
 
 #: wlhosted/payments/models.py:259
 msgctxt "Payment state"
 msgid "Payment processed"
-msgstr ""
+msgstr "Плаќањето е обработено"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
-msgstr ""
+msgstr "{} не е валиден код на држава членка на Европската Унија."
 
 #: wlhosted/payments/validators.py:41
 msgid "{} does not match the country's VAT ID specifications."
-msgstr ""
+msgstr "{} не одговара на спецификациите за ДДВ број на државата."
 
 #: wlhosted/payments/validators.py:48
 msgid "VAT ID validation service unavailable for {}, please try again later."
 msgstr ""
+"Услугата за проверка на ДДВ број е недостапна за {}, обидете се повторно "
+"подоцна."
 
 #: wlhosted/payments/validators.py:51
 msgid "{} is not a valid VAT ID."
-msgstr ""
+msgstr "{} не е валиден ДДВ број."
 
 #~ msgid "Generate Unknown Horizons scenario data"
 #~ msgstr "Генерирај Непознати Хоризонти сценарио податоци"
