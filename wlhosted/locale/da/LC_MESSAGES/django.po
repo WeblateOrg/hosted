@@ -21,10 +21,10 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-11-27 19:40-0600\n"
-"PO-Revision-Date: 2026-11-24 23:00+0000\n"
+"PO-Revision-Date: 2026-12-01 10:06+0000\n"
 "Last-Translator: Ulrik <ulrik@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Danish <https://hosted.weblate.org/projects/weblate/hosted/da/"
-">\n"
+"Language-Team: Danish <https://hosted.weblate.org/projects/weblate/hosted/"
+"da/>\n"
 "Language: da\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -58,11 +58,11 @@ msgstr "Webbaseret <strong>kontinuerlig</strong> lokalisering"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:7
 msgid "Sign in here to access our services:"
-msgstr "Log ind her for at tilgå vores tjenester:"
+msgstr "Log ind her for at få adgang til vores tjenester:"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:14
 msgid "Weblate customer care portal"
-msgstr "Weblate-kundeserviceportal"
+msgstr "Weblates kundeserviceportal"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:17
 msgid "Weblate commercial services management"
@@ -78,7 +78,7 @@ msgstr "Ny betalingsplan"
 
 #: wlhosted/integrations/templates/hosted/create.html:19
 msgid "Please choose a hosting plan that fits the size of your project."
-msgstr "Vælg en hostingplan, der passer til størrelsen på dit projekt."
+msgstr "Vælg et hostingabonnement, der passer til dit projekts størrelse."
 
 #: wlhosted/integrations/templates/hosted/create.html:24
 msgid "Current billing status"
@@ -94,7 +94,7 @@ msgstr "For lille"
 
 #: wlhosted/integrations/templates/hosted/create.html:48
 msgid "Selected plan"
-msgstr "Valgte plan"
+msgstr "Valgt plan"
 
 #: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Current plan"
@@ -102,7 +102,7 @@ msgstr "Nuværende plan"
 
 #: wlhosted/integrations/templates/hosted/create.html:56
 msgid "Hosted strings limit"
-msgstr "Grænse for hostede strenge"
+msgstr "Maksimalt antal hostede strenge"
 
 #: wlhosted/integrations/templates/hosted/create.html:61
 #: wlhosted/integrations/templates/hosted/create.html:71
@@ -113,20 +113,20 @@ msgstr "Ubegrænset"
 
 #: wlhosted/integrations/templates/hosted/create.html:66
 msgid "Source strings limit"
-msgstr "Grænse for kildestrenge"
+msgstr "Maksimalt antal kildestrenge"
 
 #: wlhosted/integrations/templates/hosted/create.html:76
 msgid "Languages limit"
-msgstr "Grænse for sprog"
+msgstr "Maksimalt antal sprog"
 
 #: wlhosted/integrations/templates/hosted/create.html:86
 msgid "Projects limit"
-msgstr "Projektgrænse"
+msgstr "Maksimalt antal projekter"
 
 #: wlhosted/integrations/templates/hosted/create.html:109
 #, python-format
 msgid "%(price)s EUR / month"
-msgstr "%(price)s EUR / måned"
+msgstr "%(price)s EUR pr. måned"
 
 #: wlhosted/integrations/templates/hosted/create.html:111
 #: wlhosted/integrations/templates/hosted/create.html:122
@@ -137,7 +137,7 @@ msgstr "%(price)s EUR inkl. moms"
 #: wlhosted/integrations/templates/hosted/create.html:120
 #, python-format
 msgid "%(price)s EUR / year"
-msgstr "%(price)s EUR / år"
+msgstr "%(price)s EUR pr. år"
 
 #: wlhosted/integrations/templates/hosted/create.html:133
 msgid ""
@@ -145,9 +145,9 @@ msgid ""
 "source string is a text unit defined in a translation format, it can be a "
 "word, sentence or paragraph."
 msgstr ""
-"Priserne er baseret på antallet af kildestrenge og målsprog. Kildestrengen "
-"er en tekstenhed defineret i et oversættelsesformat; det kan være et ord, en "
-"sætning eller et paragraf."
+"Prisen afhænger af antallet af kildestrenge og målsprog. En kildestreng er "
+"en tekstenhed, der er defineret af oversættelsesformatet. Den kan bestå af "
+"et ord, en sætning eller et afsnit."
 
 #: wlhosted/integrations/templates/hosted/create.html:136
 msgid "All listed prices exclude VAT."
@@ -157,20 +157,16 @@ msgstr "Alle viste priser er ekskl. moms."
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
-msgstr ""
-"Slutbrugere i EU og tjekkiske virksomheder bliver opkrævet yderligere 21%% "
-"moms."
+msgstr "For slutbrugere i EU og tjekkiske virksomheder tillægges 21%% moms."
 
 #: wlhosted/integrations/templates/hosted/create.html:138
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
-msgstr ""
-"Den omvendte betalingspligt gælder for fakturaer udstedt til virksomheder "
-"inden for EU."
+msgstr "Fakturaer til virksomheder i EU er omfattet af omvendt betalingspligt."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:6
 msgid "Thank you for the payment, your billing is now paid."
-msgstr "Tak for betalingen; din faktura er nu betalt."
+msgstr "Tak for betalingen. Din faktura er nu betalt."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:8
 msgid "This billing plan covers following projects:"
@@ -178,11 +174,11 @@ msgstr "Betalingsplanen dækker følgende projekter:"
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:19
 msgid "Check your billing status"
-msgstr "Tjek din faktureringsstatus"
+msgstr "Se din faktureringsstatus"
 
 #: wlhosted/integrations/templates/mail/billing_paid_subject.txt:2
 msgid "Your billing plan was paid"
-msgstr "Din betalingsplan blev betalt"
+msgstr "Din betalingsplan er betalt"
 
 #: wlhosted/integrations/views.py:264
 msgid "No matching payment found."
@@ -190,15 +186,16 @@ msgstr "Ingen matchende betaling fundet."
 
 #: wlhosted/integrations/views.py:272
 msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr "Tak for købet af en hostingplan; den er nu aktiv."
+msgstr ""
+"Tak, fordi du har købt et hostingabonnement. Dit abonnement er nu aktivt."
 
 #: wlhosted/integrations/views.py:280
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr ""
-"Tak for købet af en hostingplan; betalingen er afventende og bliver "
-"behandlet i baggrunden."
+"Tak, fordi du har købt et hostingabonnement. Betalingen afventer behandling "
+"og bliver behandlet i baggrunden."
 
 #: wlhosted/integrations/views.py:293
 msgid "The payment was rejected: {}"
@@ -210,11 +207,11 @@ msgstr "Ukendt årsag"
 
 #: wlhosted/integrations/views.py:310
 msgid "Payments are temporarily inactive."
-msgstr "Betalinger er midlertidigt inaktive."
+msgstr "Det er midlertidigt ikke muligt at betale."
 
 #: wlhosted/payments/backends.py:160
 msgid "IBAN bank transfer"
-msgstr "IBAN-bankoverførsel"
+msgstr "Bankoverførsel med IBAN"
 
 #: wlhosted/payments/backends.py:168
 msgid "Payment card"
@@ -227,8 +224,7 @@ msgstr "Europæisk momsnummer"
 #: wlhosted/payments/models.py:88
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr ""
-"Udfyld venligst momsnummer for EU. Lad det stå tomt, hvis det ikke er "
-"relevant."
+"Angiv dit EU-momsnummer. Lad feltet stå tomt, hvis det ikke er relevant."
 
 #: wlhosted/payments/models.py:102
 msgid "Tax registration"
@@ -237,8 +233,7 @@ msgstr "Skatteregistrering"
 #: wlhosted/payments/models.py:104
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
-msgstr ""
-"Udfyld venligst din skatteregistrering, hvis den skal vises på fakturaen."
+msgstr "Angiv din skatteregistrering, hvis den skal fremgå af fakturaen."
 
 #: wlhosted/payments/models.py:110
 msgid "Company or individual name"
@@ -266,7 +261,7 @@ msgstr "Land"
 
 #: wlhosted/payments/models.py:193
 msgid "The country has to match your VAT code"
-msgstr "Landet skal matche din momskode"
+msgstr "Landet skal svare til landekoden i dit momsnummer"
 
 #: wlhosted/payments/models.py:212
 msgid "Annual"
@@ -286,7 +281,7 @@ msgstr "Månedligt"
 
 #: wlhosted/payments/models.py:216
 msgid "One-time"
-msgstr "Engangs"
+msgstr "Engangsbetaling"
 
 #: wlhosted/payments/models.py:255
 msgctxt "Payment state"
@@ -315,16 +310,16 @@ msgstr "Betaling behandlet"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
-msgstr "{} er ikke en gyldig landekode for noget EU-medlemsland."
+msgstr "{} er ikke en gyldig landekode for et EU-land."
 
 #: wlhosted/payments/validators.py:41
 msgid "{} does not match the country's VAT ID specifications."
-msgstr "{} matcher ikke landets specifikationer for momsnummer."
+msgstr "{} følger ikke landets format for momsnumre."
 
 #: wlhosted/payments/validators.py:48
 msgid "VAT ID validation service unavailable for {}, please try again later."
 msgstr ""
-"Godkendelsestjeneste for momsnummer utilgængelig for {}. Prøv igen senere."
+"Tjenesten til kontrol af momsnumre er utilgængelig for {}. Prøv igen senere."
 
 #: wlhosted/payments/validators.py:51
 msgid "{} is not a valid VAT ID."
