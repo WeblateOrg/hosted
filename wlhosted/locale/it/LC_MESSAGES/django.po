@@ -17,13 +17,15 @@
 # Aristide <mpvn@yahoo.it>, 2024.
 # bovirus <roberto.boriotti@canon.it>, 2024.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
+# Pierfrancesco Passerini <passero@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-11-27 19:40-0600\n"
-"PO-Revision-Date: 2026-08-26 08:05+0000\n"
-"Last-Translator: Massimo Pissarello <mapi68@gmail.com>\n"
+"PO-Revision-Date: 2026-12-04 05:51+0000\n"
+"Last-Translator: Pierfrancesco Passerini "
+"<passero@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/weblate/hosted/"
 "it/>\n"
 "Language: it\n"
@@ -31,7 +33,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.9.dev0\n"
+"X-Generator: Weblate 2026.12.1.dev0\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
 #: wlhosted/integrations/forms.py:43
@@ -275,7 +277,7 @@ msgstr "Annuale"
 
 #: wlhosted/payments/models.py:213
 msgid "Biannual"
-msgstr "Biennale"
+msgstr "Semestrale"
 
 #: wlhosted/payments/models.py:214
 msgid "Quarterly"
