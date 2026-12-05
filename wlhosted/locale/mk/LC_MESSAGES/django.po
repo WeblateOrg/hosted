@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-11-27 19:40-0600\n"
+"POT-Creation-Date: 2026-12-05 00:21-0600\n"
 "PO-Revision-Date: 2026-11-30 03:51+0000\n"
 "Last-Translator: stojkovskistefan <stefanstojkovski@gmail.com>\n"
 "Language-Team: Macedonian <https://hosted.weblate.org/projects/weblate/"
@@ -68,7 +68,8 @@ msgstr "Нов план за наплата"
 
 #: wlhosted/integrations/templates/hosted/create.html:19
 msgid "Please choose a hosting plan that fits the size of your project."
-msgstr "Изберете план за хостирање што одговара на големината на Вашиот проект."
+msgstr ""
+"Изберете план за хостирање што одговара на големината на Вашиот проект."
 
 #: wlhosted/integrations/templates/hosted/create.html:24
 msgid "Current billing status"
