@@ -19,7 +19,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-05 00:21-0600\n"
-"PO-Revision-Date: 2026-11-19 16:51+0000\n"
+"PO-Revision-Date: 2026-12-05 09:24+0000\n"
 "Last-Translator: Kaya Zeren <kayazeren@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/weblate/hosted/"
 "tr/>\n"
@@ -28,7 +28,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 #: wlhosted/integrations/forms.py:43
 msgid "E-mail"
@@ -36,7 +36,7 @@ msgstr "E-posta"
 
 #: wlhosted/integrations/forms.py:45
 msgid "Full name"
-msgstr "Tam ad"
+msgstr "Ad soyad"
 
 #: wlhosted/integrations/forms.py:54
 msgid "Billing"
