@@ -112,6 +112,7 @@ def recurring_payments() -> None:
                 if original.extra["period"] == "m"
                 else billing.plan.yearly_price,
                 description=description,
+                amount_fixed=False,
                 billing=billing.pk,
                 plan=None,
             )

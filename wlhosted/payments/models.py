@@ -304,6 +304,8 @@ class Payment(models.Model):
         skip_previous: bool = False,
         amount: Decimal | int | None = None,
         description: str | None = None,
+        *,
+        amount_fixed: bool | None = None,
         **kwargs,
     ):
         # Check if backend is still valid
@@ -342,7 +344,9 @@ class Payment(models.Model):
                 description=description,
                 recurring="",
                 customer=self.customer,
-                amount_fixed=self.amount_fixed,
+                amount_fixed=self.amount_fixed
+                if amount_fixed is None
+                else amount_fixed,
                 repeat=self,
                 extra=extra,
             )

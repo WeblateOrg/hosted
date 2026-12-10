@@ -1079,6 +1079,43 @@ class PaymentTest(TestCase):
     @override_settings(
         PAYMENT_DEBUG=True, PAYMENT_REDIRECT_URL="http://example.com/payment"
     )
+    def test_plan_priced_recurrence_from_fixed_invoice(self) -> None:
+        original, billing, _invoices = self.prepare_recurring("pay")
+        original.amount = Decimal(121)
+        original.amount_fixed = True
+        project = Project.objects.create(name="Project", slug="project")
+        billing.add_project(project)
+        project.add_user(self.user)
+        billing.plan.price = 100
+        billing.plan.yearly_price = 1000
+        billing.plan.save(update_fields=["price", "yearly_price"])
+
+        for period in ("m", "y"):
+            for country in ("CZ", "US"):
+                with self.subTest(period=period, country=country):
+                    Customer.objects.filter(pk=original.customer_id).update(
+                        country=country, vat=""
+                    )
+                    original.extra = {**original.extra, "period": period}
+                    original.save(update_fields=["amount", "amount_fixed", "extra"])
+                    with patch("wlhosted.payments.models.fetch_url"):
+                        recurring_payments()
+                    repeated = Payment.objects.get(repeat=original)
+                    expected = Decimal(100 if period == "m" else 1000)
+                    self.assertFalse(repeated.amount_fixed)
+                    self.assertEqual(repeated.amount, expected)
+                    self.assertEqual(
+                        repeated.vat_amount,
+                        expected * Decimal("1.21") if country == "CZ" else expected,
+                    )
+                    original.refresh_from_db()
+                    self.assertTrue(original.amount_fixed)
+                    self.assertEqual(original.vat_amount, Decimal(121))
+                    repeated.delete()
+
+    @override_settings(
+        PAYMENT_DEBUG=True, PAYMENT_REDIRECT_URL="http://example.com/payment"
+    )
     def test_recurring_updates_customer_name(self) -> None:
         """Test recurring payments update customer name."""
         payment, bill, _invoices = self.prepare_recurring("pay")
