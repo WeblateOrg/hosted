@@ -17,12 +17,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
+import logging
 from datetime import timedelta
 
 from celery.schedules import crontab
 from django.conf import settings
 from django.core.signing import dumps
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Q
 from django.utils import timezone
 from weblate.accounts.notifications import send_notification_email
@@ -31,12 +32,16 @@ from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
 from wlhosted.integrations.models import (
+    BillingSyncState,
     handle_received_payment,
     log_rejected_payment,
     sync_billing_customer_names,
 )
+from wlhosted.integrations.snapshots import RetrySnapshot, capture, deliver
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment, date_format, get_period_delta
+
+LOGGER = logging.getLogger(__name__)
 
 
 @app.task
@@ -102,6 +107,19 @@ def recurring_payments() -> None:
 
             original = Payment.objects.get(pk=billing.payment["recurring"])
 
+            if settings.PAYMENT_SNAPSHOT_ENABLED and (
+                original.customer.origin != get_origin()
+                or not BillingSyncState.objects.filter(
+                    pk=billing.pk, customer_id=original.customer_id
+                ).exists()
+            ):
+                LOGGER.error(
+                    "Cannot renew billing %s with payment %s: customer mismatch",
+                    billing.pk,
+                    original.pk,
+                )
+                continue
+
             start_date = last_invoice.end + timedelta(days=1)
             end_date = start_date + get_period_delta(original.extra["period"])
 
@@ -166,6 +184,11 @@ def sync_customer_names() -> None:
 
 @app.on_after_finalize.connect
 def setup_periodic_tasks(sender, **kwargs) -> None:
+    sender.add_periodic_task(
+        crontab(hour=3, minute=0),
+        reconcile_hosted_billings.s(),
+        name="sync-hosted-billings",
+    )
     sender.add_periodic_task(300, pending_payments.s(), name="pending-payments")
     sender.add_periodic_task(
         crontab(hour=8, minute=0), recurring_payments.s(), name="recurring-payments"
@@ -175,3 +198,37 @@ def setup_periodic_tasks(sender, **kwargs) -> None:
         sync_customer_names.s(),
         name="sync-customer-names",
     )
+
+
+@app.task(
+    autoretry_for=(RetrySnapshot, OperationalError), retry_backoff=True, max_retries=8
+)
+def send_hosted_snapshot(billing_id):
+    if not settings.PAYMENT_SNAPSHOT_ENABLED:
+        return
+    state = BillingSyncState.objects.get(pk=billing_id)
+    if state.snapshot_at and (
+        not state.acknowledged_at or state.acknowledged_at < state.snapshot_at
+    ):
+        deliver(state)
+
+
+@app.task(
+    autoretry_for=(OperationalError, RetrySnapshot), retry_backoff=True, max_retries=8
+)
+def sync_hosted_billing(billing_id):
+    if settings.PAYMENT_SNAPSHOT_ENABLED and capture(billing_id):
+        send_hosted_snapshot.delay(billing_id)
+
+
+@app.task
+def reconcile_hosted_billings():
+    if settings.PAYMENT_SNAPSHOT_ENABLED:
+        for billing_id in Billing.objects.values_list("pk", flat=True).iterator():
+            sync_hosted_billing.delay(billing_id)
+        for billing_id in (
+            BillingSyncState.objects.exclude(pk__in=Billing.objects.values("pk"))
+            .values_list("pk", flat=True)
+            .iterator()
+        ):
+            sync_hosted_billing.delay(billing_id)

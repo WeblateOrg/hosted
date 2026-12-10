@@ -54,7 +54,9 @@ from wlhosted.integrations.models import (
     UserSyncState,
     get_user_sync_payload,
     handle_received_payment,
+    legacy_payment,
     log_rejected_payment,
+    matches_billing_customer,
 )
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
@@ -68,6 +70,17 @@ USER_SYNC_RESPONSE_SALT = "weblate.user-sync-response"
 USER_ENSURE_SALT = "weblate.user-ensure"
 USER_ENSURE_RESPONSE_SALT = "weblate.user-ensure-response"
 USERNAME_ALLOWED_RE = re.compile(r"[^\w.@+-]+")
+
+
+def can_access_payment(user, payment):
+    if legacy_payment(payment):
+        return payment.customer.user_id == user.pk
+    return (
+        matches_billing_customer(payment)
+        and Billing.objects.for_user(user)
+        .filter(pk=payment.extra.get("billing"))
+        .exists()
+    )
 
 
 def get_default_billing(user):
@@ -257,10 +270,11 @@ class CreateBillingView(FormView):
         try:
             payment = Payment.objects.select_for_update().get(
                 uuid=request.GET["payment"],
-                customer__user_id=request.user.id,
                 customer__origin=get_origin(),
             )
         except (Payment.DoesNotExist, ValidationError):
+            payment = None
+        if payment is None or not can_access_payment(request.user, payment):
             messages.error(request, _("No matching payment found."))
             return redirect("create-billing")
 
@@ -309,9 +323,17 @@ class CreateBillingView(FormView):
         if not settings.PAYMENT_ENABLED:
             messages.error(self.request, _("Payments are temporarily inactive."))
             return redirect("create-billing")
-        with transaction.atomic(using="payments_db"):
+        try:
             payment = form.create_payment(self.request.user)
-            return HttpResponseRedirect(payment.get_payment_url())
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            if billing := form.cleaned_data.get("billing"):
+                messages.error(self.request, exc.messages[0])
+                return redirect(
+                    f"{self.request.path}?billing={billing.pk}&plan={form.cleaned_data['plan'].pk}"
+                )
+            return self.form_invalid(form)
+        return HttpResponseRedirect(payment.get_payment_url())
 
     def form_invalid(self, form):
         show_form_errors(self.request, form)

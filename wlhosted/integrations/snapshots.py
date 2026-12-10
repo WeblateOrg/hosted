@@ -1,0 +1,215 @@
+# Copyright © Michal Čihař <michal@weblate.org>
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+import httpx2
+from django.conf import settings
+from django.core.signing import dumps
+from django.db import IntegrityError, OperationalError, connection, transaction
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from weblate.billing.models import Billing
+from weblate.trans.models import Component
+from weblate.utils.requests import fetch_url
+from weblate.utils.version import VERSION
+
+from wlhosted.integrations.models import (
+    BillingSyncState,
+    get_billing_owners,
+    get_billing_payment_pks,
+)
+
+LOGGER = logging.getLogger(__name__)
+
+
+class SnapshotError(Exception):
+    """The website could not confirm the authoritative customer."""
+
+
+class RetrySnapshot(SnapshotError):
+    """Delivery can be retried without capturing a new snapshot."""
+
+
+def next_timestamp(state):
+    now = timezone.now()
+    for previous in (state.snapshot_at, state.acknowledged_at):
+        if previous:
+            now = max(now, previous + timedelta(microseconds=1))
+    return now
+
+
+def capture(billing_id, *, deleted=False):
+    # A concurrent writer can invalidate a repeatable-read transaction, or
+    # win the first insert before its row is visible to this transaction.
+    attempts = 0
+    while True:
+        try:
+            return capture_once(billing_id, deleted=deleted)
+        except (IntegrityError, OperationalError) as exc:
+            if getattr(exc.__cause__, "sqlstate", None) not in {"23505", "40001"}:
+                raise
+            attempts += 1
+            if attempts >= 3:
+                raise RetrySnapshot("Concurrent Hosted snapshot capture") from exc
+
+
+def capture_once(billing_id, *, deleted=False):
+    outermost = not connection.in_atomic_block
+    with transaction.atomic():
+        if outermost and connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        billing = (
+            Billing.objects.select_for_update(of=("self",))
+            .select_related("workspace", "plan")
+            .filter(pk=billing_id)
+            .first()
+        )
+        if billing is None:
+            state = (
+                BillingSyncState.objects.select_for_update()
+                .filter(pk=billing_id)
+                .first()
+            )
+            if state and not state.deleted:
+                state.snapshot_at = next_timestamp(state)
+                state.payload.update(
+                    state="terminated",
+                    administrators=[],
+                    paid=False,
+                    snapshot_at=state.snapshot_at.isoformat(),
+                )
+                state.deleted = True
+                state.save(update_fields=["snapshot_at", "payload", "deleted"])
+            return state
+        state, _ = BillingSyncState.objects.select_for_update().get_or_create(
+            pk=billing_id
+        )
+        now = next_timestamp(state)
+        references = get_billing_payment_pks(
+            billing, billing.invoice_set.values_list("payment", flat=True)
+        )
+        state.payload = {
+            "billing": billing.pk,
+            "workspace_id": str(billing.workspace_id),
+            "workspace_name": billing.workspace.name,
+            "customer_name": billing.customer_name,
+            "plan": billing.plan.slug,
+            "state": "terminated"
+            if deleted
+            else {
+                Billing.STATE_ACTIVE: "active",
+                Billing.STATE_TRIAL: "trial",
+                Billing.STATE_TERMINATED: "terminated",
+            }[billing.state],
+            "payment_mode": billing.payment_mode,
+            "paid": not deleted and billing.check_payment_status(),
+            "version": VERSION,
+            "snapshot_at": now.isoformat(),
+            "administrators": []
+            if deleted
+            else sorted(str(user.pk) for user in get_billing_owners(billing)),
+            "payment_ids": sorted({str(pk) for pk in references}),
+            "usage": {
+                "projects": billing.count_projects,
+                "components": Component.objects.filter(
+                    project__workspace_id=billing.workspace_id
+                ).count(),
+                "languages": billing.count_languages,
+                "source_strings": billing.count_strings,
+                "hosted_strings": billing.count_hosted_strings,
+                "hosted_words": billing.hosted_words,
+            },
+        }
+        state.deleted = deleted
+        state.snapshot_at = now
+        state.save()
+        return state
+
+
+def post_snapshot(payload):
+    if not settings.PAYMENT_SECRET:
+        raise SnapshotError("Missing PAYMENT_SECRET")
+    try:
+        response = fetch_url(
+            "POST",
+            "https://weblate.org/api/hosted/",
+            data={
+                "payload": dumps(
+                    payload, key=settings.PAYMENT_SECRET, salt="weblate.hosted"
+                )
+            },
+            timeout=30,
+            follow_redirects=False,
+            raise_for_status=False,
+        )
+    except httpx2.RequestError as exc:
+        raise RetrySnapshot("Hosted snapshot delivery failed") from exc
+    if response.status_code >= 500 or response.status_code == 429:
+        raise RetrySnapshot(f"Website returned HTTP {response.status_code}")
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise SnapshotError("Malformed website response") from exc
+    if not isinstance(body, dict):
+        raise SnapshotError("Invalid website response")
+    return response.status_code, body
+
+
+def deliver(state):
+    payload = state.payload
+    status, body = post_snapshot(payload)
+    if status == 409:
+        LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
+        if body.get("error") == "payment_unavailable":
+            raise RetrySnapshot("Historical payment unavailable")
+        # This conflict is specific to an already linked service, including
+        # first registrations whose success acknowledgement was lost.
+        if (
+            body.get("error") == "payment_customer_conflict"
+            and body.get("billing") == state.pk
+            and type(body.get("customer_id")) is int
+            and body["customer_id"] > 0
+        ):
+            status, body = post_snapshot({**payload, "payment_ids": []})
+    if status != 200:
+        raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
+    try:
+        timestamp = parse_datetime(body["snapshot_at"])
+        customer = body["customer_id"]
+        service = body["service_id"]
+    except (TypeError, ValueError, KeyError) as exc:
+        raise SnapshotError("Invalid Hosted snapshot acknowledgement") from exc
+    if (
+        not timestamp
+        or timezone.is_naive(timestamp)
+        or timestamp < state.snapshot_at
+        or type(customer) is not int
+        or customer <= 0
+        or type(service) is not int
+        or service <= 0
+    ):
+        raise SnapshotError("Invalid Hosted snapshot acknowledgement")
+    with transaction.atomic():
+        current = BillingSyncState.objects.select_for_update().get(pk=state.pk)
+        if current.acknowledged_at == timestamp and current.customer_id != customer:
+            raise SnapshotError("Conflicting website acknowledgements")
+        if not current.acknowledged_at or timestamp > current.acknowledged_at:
+            current.acknowledged_at = timestamp
+            current.customer_id = customer
+            current.save(update_fields=["acknowledged_at", "customer_id"])
+        return current.customer_id
+
+
+def queue_snapshot(billing_id, using=None):
+    from wlhosted.integrations.tasks import sync_hosted_billing  # noqa: PLC0415
+
+    if settings.PAYMENT_SNAPSHOT_ENABLED and billing_id:
+        transaction.on_commit(
+            lambda: sync_hosted_billing.delay(billing_id), using=using, robust=True
+        )
