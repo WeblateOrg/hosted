@@ -77,6 +77,12 @@ VAT_RATE = 21
 PAYMENT_QUANTUM = Decimal("0.01")
 
 
+class InvoiceEmailFormat(models.TextChoices):
+    BOTH = "both", gettext_lazy("PDF + XML")
+    PDF = "pdf", gettext_lazy("PDF only")
+    XML = "xml", gettext_lazy("XML only")
+
+
 class Customer(models.Model):
     vat = VATINField(
         validators=[validate_vatin],
@@ -146,6 +152,12 @@ class Customer(models.Model):
     accounting_reference = models.CharField(
         max_length=200,
         blank=True,
+    )
+    invoice_email_format = models.CharField(
+        max_length=4,
+        choices=InvoiceEmailFormat,
+        default=InvoiceEmailFormat.BOTH,
+        db_default="both",
     )
     upcoming_payment_notification_days = models.PositiveIntegerField(
         default=0,

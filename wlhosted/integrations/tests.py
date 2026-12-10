@@ -127,11 +127,16 @@ class PaymentTest(TestCase):
         payment = Payment.objects.all()[0]
         self.assertEqual(payment.amount, self.plan_a.yearly_price)
         self.assertEqual(payment.extra, {"plan": self.plan_a.pk, "period": "y"})
+        customer = payment.customer
+        self.assertEqual(customer.invoice_email_format, "both")
+        customer.invoice_email_format = "xml"
+        customer.save(update_fields=["invoice_email_format"])
         self.create_payment(period="m")
         self.assertEqual(Payment.objects.count(), 2)
         self.assertEqual(Customer.objects.count(), 1)
         payment = Payment.objects.exclude(uuid=payment.uuid)[0]
         self.assertEqual(payment.amount, self.plan_a.price)
+        self.assertEqual(payment.customer.invoice_email_format, "xml")
 
     @override_settings(PAYMENT_DEBUG=True)
     def test_repeat_decimal_amount(self) -> None:
