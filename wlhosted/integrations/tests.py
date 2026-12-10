@@ -18,7 +18,9 @@
 #
 
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 from time import sleep
 from unittest.mock import patch
 
@@ -28,7 +30,7 @@ from django.contrib.auth.hashers import make_password
 from django.core import mail
 from django.core.signing import dumps, loads
 from django.db import connections, transaction
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -38,6 +40,7 @@ from weblate.billing.models import Billing, BillingEvent, Invoice, Plan
 from weblate.trans.models import Project
 
 from wlhosted.integrations.models import (
+    BillingSyncState,
     UserSyncState,
     add_billing_owner,
     get_billing_payment,
@@ -45,12 +48,20 @@ from wlhosted.integrations.models import (
     queue_user_sync,
     sync_billing_customer_name,
 )
+from wlhosted.integrations.snapshots import (
+    RetrySnapshot,
+    SnapshotError,
+    capture,
+    deliver,
+)
 from wlhosted.integrations.tasks import (
     notify_user_change,
     pending_payments,
+    reconcile_hosted_billings,
     recurring_payments,
     sync_customer_names,
 )
+from wlhosted.integrations.utils import get_origin
 from wlhosted.integrations.views import (
     USER_ENSURE_RESPONSE_SALT,
     USER_ENSURE_SALT,
@@ -114,6 +125,245 @@ class PaymentTest(TestCase):
         bill.add_project(project)
         project.add_user(self.user)
         return bill
+
+    @override_settings(
+        PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
+    )
+    @patch("wlhosted.integrations.snapshots.fetch_url")
+    def test_snapshot_history_revocation_and_ordering(self, fetch):
+        bill = self.create_trial()
+        first, second = str(uuid.uuid4()), str(uuid.uuid4())
+        bill.payment = {"all": [first], "recurring": first}
+        bill.save()
+        Invoice.objects.create(
+            billing=bill,
+            start=timezone.now(),
+            end=timezone.now(),
+            amount=10,
+            payment={"pk": second},
+        )
+        old = capture(bill.pk)
+        self.assertEqual(old.payload["payment_ids"], sorted([first, second]))
+        self.assertEqual(old.payload["administrators"], [str(self.user.pk)])
+        self.assertEqual(old.payload["workspace_id"], str(bill.workspace_id))
+        self.assertEqual(old.payload["usage"]["projects"], 1)
+        self.assertEqual(old.payload["plan"], self.plan_b.slug)
+        self.assertTrue(old.payload["paid"])
+        self.user.team_memberships.filter(
+            group__defining_workspace=bill.workspace
+        ).delete()
+        with patch(
+            "wlhosted.integrations.snapshots.timezone.now", return_value=old.snapshot_at
+        ):
+            new = capture(bill.pk)
+        self.assertGreater(new.snapshot_at, old.snapshot_at)
+        self.assertEqual(new.payload["administrators"], [])
+
+        def ack(snapshot, customer):
+            return httpx2.Response(
+                200,
+                json={
+                    "service_id": 1,
+                    "customer_id": customer,
+                    "snapshot_at": snapshot.payload["snapshot_at"],
+                },
+            )
+
+        fetch.return_value = ack(new, 2)
+        self.assertEqual(deliver(new), 2)
+        fetch.return_value = ack(old, 1)
+        self.assertEqual(deliver(old), 2)
+        current = capture(bill.pk)
+        fetch.side_effect = [
+            httpx2.Response(
+                409,
+                json={
+                    "error": "payment_customer_conflict",
+                    "billing": bill.pk,
+                    "customer_id": 2,
+                },
+            ),
+            ack(current, 2),
+        ]
+        self.assertEqual(deliver(current), 2)
+        payloads = [
+            loads(
+                call.kwargs["data"]["payload"],
+                key=TEST_PAYMENT_SECRET,
+                salt="weblate.hosted",
+            )
+            for call in fetch.call_args_list[-2:]
+        ]
+        self.assertEqual(
+            payloads, [current.payload, {**current.payload, "payment_ids": []}]
+        )
+        billing_id = bill.pk
+        bill.invoice_set.all().delete()
+        bill.delete()
+        deleted = capture(billing_id)
+        self.assertTrue(deleted.deleted)
+        self.assertGreater(deleted.snapshot_at, current.snapshot_at)
+        self.assertEqual(deleted.payload["state"], "terminated")
+        self.assertEqual(deleted.payload["administrators"], [])
+
+    @override_settings(
+        PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
+    )
+    @patch("wlhosted.integrations.snapshots.fetch_url")
+    def test_first_registration_errors(self, fetch):
+        state = capture(self.create_trial().pk)
+        for error, exception in (
+            ("payment_unavailable", RetrySnapshot),
+            ("multiple_payers", SnapshotError),
+            ("payment_billing_conflict", SnapshotError),
+            ("service_conflict", SnapshotError),
+        ):
+            with self.subTest(error=error):
+                fetch.return_value = httpx2.Response(
+                    409, json={"error": error, "billing": state.pk}
+                )
+                with self.assertRaises(exception):
+                    deliver(state)
+        self.assertEqual(fetch.call_count, 4)
+        state.refresh_from_db()
+        self.assertIsNone(state.customer_id)
+
+    @override_settings(
+        PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
+    )
+    @patch("wlhosted.integrations.snapshots.fetch_url")
+    def test_authoritative_checkout(self, fetch):
+        url = reverse("create-billing")
+        params = {"plan": self.plan_a.pk, "period": "m"}
+        fetch.return_value = httpx2.Response(503)
+        self.client.post(url, params)
+        bill = Billing.objects.get()
+        self.assertEqual(bill.state, Billing.STATE_TERMINATED)
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Customer.objects.exists())
+        customer = Customer.objects.create(origin=get_origin(), user_id=-1)
+
+        def acknowledge(method, url, *, data, **kwargs):
+            payload = loads(
+                data["payload"], key=TEST_PAYMENT_SECRET, salt="weblate.hosted"
+            )
+            return httpx2.Response(
+                200,
+                json={
+                    "customer_id": customer.pk,
+                    "service_id": 1,
+                    "snapshot_at": payload["snapshot_at"],
+                },
+            )
+
+        fetch.side_effect = acknowledge
+        self.create_payment(billing=bill.pk)
+        payment = Payment.objects.get()
+        self.assertEqual(payment.extra["billing"], bill.pk)
+        self.assertEqual(payment.customer_id, customer.pk)
+        self.assertEqual(
+            BillingSyncState.objects.get(pk=bill.pk).customer_id, customer.pk
+        )
+        self.create_payment(billing=bill.pk)
+        self.assertEqual(fetch.call_count, 2)
+        payment.state = Payment.ACCEPTED
+        payment.save()
+        # Access to another workspace using the same payer grants no access here.
+        other_billing = Billing.objects.create(plan=self.plan_a)
+        add_billing_owner(other_billing, self.user)
+        BillingSyncState.objects.create(pk=other_billing.pk, customer_id=customer.pk)
+        self.user.team_memberships.filter(
+            group__defining_workspace=bill.workspace
+        ).delete()
+        self.assertRedirects(self.client.get(url, {"payment": str(payment.pk)}), url)
+        payment.refresh_from_db()
+        self.assertEqual(payment.state, Payment.ACCEPTED)
+        self.client.post(url, {**params, "billing": bill.pk})
+        self.assertEqual(Payment.objects.count(), 2)
+        pending_payments()
+        self.assertEqual(
+            bill.billinglog_set.get(event=BillingEvent.PAYMENT).user, self.user
+        )
+        add_billing_owner(bill, self.user)
+        Customer.objects.filter(pk=customer.pk).update(origin="https://example.net/")
+        self.client.post(url, {**params, "billing": bill.pk})
+        self.assertEqual(Payment.objects.count(), 2)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
+    def test_reconciliation_and_rollback(self, enqueue):
+        bill = self.create_trial()
+        with self.captureOnCommitCallbacks(execute=True), transaction.atomic():
+            bill.save()
+            transaction.set_rollback(True)
+        enqueue.assert_not_called()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.user.team_memberships.filter(
+                group__defining_workspace=bill.workspace
+            ).delete()
+        enqueue.assert_called_with(bill.pk)
+        enqueue.side_effect = OSError("Broker unavailable")
+        with (
+            self.assertLogs("django", level="ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            bill.save()
+        enqueue.side_effect = None
+        old = capture(bill.pk)
+        pk = bill.pk
+        with override_settings(PAYMENT_SNAPSHOT_ENABLED=False):
+            bill.delete()
+        enqueue.reset_mock()
+        reconcile_hosted_billings()
+        enqueue.assert_called_once_with(pk)
+        deleted = capture(pk)
+        self.assertTrue(deleted.deleted)
+        self.assertGreater(deleted.snapshot_at, old.snapshot_at)
+        self.assertEqual(deleted.payload["administrators"], [])
+        self.assertEqual(capture(pk).snapshot_at, deleted.snapshot_at)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    def test_crm_invoice_and_mismatched_customer(self):
+        bill = self.create_trial()
+        customer = Customer.objects.create(origin=get_origin(), user_id=-1)
+        other = Customer.objects.create(origin=get_origin(), user_id=self.user.pk)
+        BillingSyncState.objects.create(pk=bill.pk, customer_id=customer.pk)
+        extra = {
+            "billing": bill.pk,
+            "hosted_renewal": True,
+            "service": 123,
+            "period": "y",
+        }
+        for payer in (other, customer):
+            Payment.objects.create(
+                customer=payer,
+                amount=121,
+                amount_fixed=True,
+                description="CRM renewal",
+                extra=extra,
+                state=Payment.ACCEPTED,
+            )
+        pending_payments()
+        self.assertEqual(bill.invoice_set.count(), 1)
+        self.assertEqual(bill.invoice_set.get().amount, 121)
+        self.assertEqual(Payment.objects.get(customer=other).state, Payment.ACCEPTED)
+        self.assertEqual(
+            Payment.objects.get(customer=customer).state, Payment.PROCESSED
+        )
+        self.assertIsNone(bill.billinglog_set.get(event=BillingEvent.PAYMENT).user)
+
+    def test_legacy_payment_cutover(self):
+        self.create_payment()
+        payment = Payment.objects.get()
+        payment.state = Payment.ACCEPTED
+        payment.save()
+        with override_settings(PAYMENT_SNAPSHOT_ENABLED=True):
+            pending_payments()
+            self.assertFalse(Billing.objects.exists())
+            with override_settings(PAYMENT_LEGACY_PAYMENT_IDS=[str(payment.pk)]):
+                pending_payments()
+        self.assertEqual(Payment.objects.get().state, Payment.PROCESSED)
+        self.assertEqual(Billing.objects.count(), 1)
 
     def test_create(self) -> None:
         response = self.client.get(reverse("create-billing"))
@@ -1245,3 +1495,27 @@ class PaymentTest(TestCase):
         # Recurrence should be disabled
         bill = Billing.objects.get(pk=bill.pk)
         self.assertNotIn("recurring", bill.payment)
+
+
+class ConcurrentSnapshotTest(TransactionTestCase):
+    databases = "__all__"
+
+    def test_simultaneous_first_captures(self):
+        plan = Plan.objects.create(name="Concurrent", slug="concurrent")
+        billing = Billing.objects.create(plan=plan)
+        barrier = Barrier(2)
+
+        def worker():
+            try:
+                barrier.wait(timeout=10)
+                return capture(billing.pk).snapshot_at
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(worker) for _ in range(2)]
+            timestamps = [future.result(timeout=30) for future in futures]
+
+        self.assertNotEqual(*timestamps)
+        state = BillingSyncState.objects.get(pk=billing.pk)
+        self.assertEqual(state.snapshot_at, max(timestamps))

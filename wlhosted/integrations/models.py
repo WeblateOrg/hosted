@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from itertools import batched
 from typing import TYPE_CHECKING
@@ -42,6 +43,7 @@ from weblate.billing.models import (
 )
 from weblate.utils.decorators import disable_for_loaddata
 
+from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, get_period_delta
 
 if TYPE_CHECKING:
@@ -163,10 +165,30 @@ def sync_billing_customer_names(customer: Customer | None = None) -> None:
                 sync_billing_customer_name(billing.pk, customer)
 
 
+def legacy_payment(payment: Payment) -> bool:
+    return (
+        not settings.PAYMENT_SNAPSHOT_ENABLED
+        or str(payment.pk) in settings.PAYMENT_LEGACY_PAYMENT_IDS
+    )
+
+
+def matches_billing_customer(payment: Payment) -> bool:
+    if payment.customer.origin != get_origin():
+        return False
+    if legacy_payment(payment):
+        return True
+    return BillingSyncState.objects.filter(
+        pk=payment.extra.get("billing"), customer_id=payment.customer_id, deleted=False
+    ).exists()
+
+
 def get_payment_user(payment: Payment) -> User | None:
     if payment.repeat_id:
         return None
-    return User.objects.filter(pk=payment.customer.user_id).first()
+    user_id = payment.extra.get("hosted_purchaser")
+    if user_id is None and legacy_payment(payment):
+        user_id = payment.customer.user_id
+    return User.objects.filter(pk=user_id).first()
 
 
 def get_payment_plan(payment: Payment, billing: Billing) -> Plan:
@@ -194,7 +216,9 @@ def get_hosted_payment_log_details(
 
 
 def log_rejected_payment(payment: Payment) -> None:
-    if payment.extra.get("billing_rejection_logged"):
+    if not matches_billing_customer(payment) or payment.extra.get(
+        "billing_rejection_logged"
+    ):
         return
     billing_id = payment.extra.get("billing")
     if not billing_id:
@@ -230,13 +254,27 @@ def log_rejected_payment(payment: Payment) -> None:
 @transaction.atomic
 @transaction.atomic(using="payments_db")
 def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0912
+    if not matches_billing_customer(payment):
+        logging.getLogger(__name__).error(
+            "Customer mismatch for Hosted payment %s", payment.pk
+        )
+        return None
     plan: Plan | None = None
     if plan_id := payment.extra.get("plan"):
         # Needed for new payments only
         plan = Plan.objects.get(pk=plan_id)
     plan_change_details = {}
     if "billing" in payment.extra:
-        billing = Billing.objects.select_for_update().get(pk=payment.extra["billing"])
+        billing = (
+            Billing.objects.select_for_update()
+            .filter(pk=payment.extra["billing"])
+            .first()
+        )
+        if billing is None:
+            logging.getLogger(__name__).error(
+                "Missing billing for Hosted payment %s", payment.pk
+            )
+            return None
         if billing.removal:
             from wlhosted.integrations.tasks import notify_paid_removal  # noqa: PLC0415
 
@@ -307,11 +345,26 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
 
 
 class HostedConf(AppConf):
+    SNAPSHOT_ENABLED = False
+    LEGACY_PAYMENT_IDS = ()
     REDIRECT_URL = "https://weblate.org/{language}/payment/{uuid}/"
     ENABLED = True
 
     class Meta:
         prefix = "PAYMENT"
+
+
+class BillingSyncState(models.Model):
+    # The last snapshot must outlive a cascading billing deletion.
+    billing_id = models.PositiveIntegerField(primary_key=True)
+    customer_id = models.PositiveIntegerField(null=True)
+    acknowledged_at = models.DateTimeField(null=True)
+    snapshot_at = models.DateTimeField(null=True)
+    payload = models.JSONField(default=dict)
+    deleted = models.BooleanField(default=False)
+
+    def __str__(self):
+        return str(self.pk)
 
 
 class UserSyncState(models.Model):
@@ -429,3 +482,7 @@ def propagate_customer_name(sender, instance, created=False, using=None, **kwarg
     transaction.on_commit(
         lambda: sync_billing_customer_names(instance), using=using or "payments_db"
     )
+
+
+# Connect model signals once all integrations models are registered.
+from wlhosted.integrations import signals  # noqa: E402, F401

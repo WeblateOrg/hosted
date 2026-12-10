@@ -20,10 +20,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from typing import cast
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import OperationalError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from weblate.billing.models import (
@@ -35,8 +38,31 @@ from weblate.billing.models import (
 from weblate.trans.defines import FULLNAME_LENGTH
 from weblate.utils.validators import validate_fullname
 
+from wlhosted.integrations.models import BillingSyncState, add_billing_owner
+from wlhosted.integrations.snapshots import SnapshotError, capture, deliver
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, date_format, get_period_delta
+
+LOGGER = logging.getLogger(__name__)
+
+
+def billing_customer(billing_id):
+    customer_id = (
+        BillingSyncState.objects.filter(pk=billing_id)
+        .values_list("customer_id", flat=True)
+        .first()
+    )
+    if not customer_id:
+        snapshot = capture(billing_id)
+        if snapshot is None or snapshot.deleted:
+            raise SnapshotError("Billing disappeared during checkout")
+        customer_id = deliver(snapshot)
+    customer = Customer.objects.get(pk=customer_id)
+    if customer.origin != get_origin():
+        raise SnapshotError(
+            f"Billing {billing_id} customer {customer_id} has incompatible origin {customer.origin!r}"
+        )
+    return customer
 
 
 class EnsureHostedUserForm(forms.Form):
@@ -92,18 +118,52 @@ class BillingForm(ChooseBillingForm):
         if not plan.price and period == "m":
             raise ValidationError("Plan does not support monthly billing!")
 
-    def create_payment(self, user):
-        customer = Customer.objects.get_or_create(
-            origin=get_origin(), user_id=user.id, defaults={"email": user.email}
-        )[0]
+    def resolve_customer(self, user):
+        billing = self.cleaned_data["billing"]
+        plan = self.cleaned_data["plan"]
+        if settings.PAYMENT_SNAPSHOT_ENABLED:
+            if billing is None:
+                with transaction.atomic():
+                    billing = Billing.objects.create(
+                        plan=plan, state=Billing.STATE_TERMINATED, paid=False
+                    )
+                    add_billing_owner(billing, user)
+                    billing.billinglog_set.create(event=BillingEvent.CREATED, user=user)
+                self.cleaned_data["billing"] = billing
+            try:
+                customer = billing_customer(billing.pk)
+            except (SnapshotError, OperationalError, Customer.DoesNotExist) as exc:
+                LOGGER.exception(
+                    "Cannot resolve Hosted customer for billing %s", billing.pk
+                )
+                raise ValidationError(
+                    _(
+                        "Could not confirm the billing customer. Please retry this billing later."
+                    )
+                ) from exc
+            if not Billing.objects.for_user(user).filter(pk=billing.pk).exists():
+                raise ValidationError(_("You cannot manage this billing."))
+        else:
+            customer = Customer.objects.get_or_create(
+                origin=get_origin(), user_id=user.id, defaults={"email": user.email}
+            )[0]
+        return billing, customer
 
+    def create_payment(self, user):
+        billing, customer = self.resolve_customer(user)
+        with transaction.atomic(using="payments_db"):
+            return self.initiate_payment(user, billing, customer)
+
+    def initiate_payment(self, user, billing, customer):
         plan = self.cleaned_data["plan"]
         period = self.cleaned_data["period"]
         extra = {
             "plan": plan.pk,
             "period": period,
         }
-        if billing := self.cleaned_data["billing"]:
+        if settings.PAYMENT_SNAPSHOT_ENABLED:
+            extra["hosted_purchaser"] = user.pk
+        if billing is not None:
             extra["billing"] = billing.pk
             try:
                 invoice = billing.get_last_invoice_object()
