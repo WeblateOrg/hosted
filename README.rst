@@ -29,7 +29,12 @@ Deploy the website schema and signed POST /api/hosted/ endpoint described
 in WeblateOrg/website's HOSTED-SYNC.md first. Verify both deployments use the
 same shared payments database, PAYMENT_SECRET, and synchronized clocks. Deploy
 the Hosted migrations to the default database and update all web, Celery worker
-and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
+and beat processes. To deploy both releases ahead of cutover, set
+``PAYMENT_HOSTED_PRE_CUTOVER_COMPATIBILITY=True`` in website settings before
+starting any web or management process on the new release. It defaults to
+false. Keep ``PAYMENT_SNAPSHOT_ENABLED=False`` and ``PAYMENT_CHECKOUT_PAUSED=False``
+on Hosted during this period. Customers can continue purchasing while operators
+audit the inventory.
 
 #. Run the inventory on Hosted before the maintenance window. Transfer the resulting
    file to the website operator and run the audit using the release containing the
@@ -78,7 +83,10 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
    snapshot as terminated, unpaid and without administrators. Use a strictly newer
    snapshot timestamp and sign the replay as documented in HOSTED-SYNC.md.
 
-#. Deploy website owner checks while checkout is paused. Enable
+#. With checkout still paused and the reviewed exception lists in place, set
+   ``PAYMENT_HOSTED_PRE_CUTOVER_COMPATIBILITY=False`` across the website deployment,
+   including the process running verification. Wait for all website instances
+   to pick up the setting. Then enable
    ``PAYMENT_SNAPSHOT_ENABLED`` on Hosted web, worker and beat processes. Run
    ``weblate sync_hosted_billings`` and wait for queued snapshots, including
    terminated billings and deletions. Export and transfer a fresh inventory,
@@ -97,7 +105,8 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
    synchronize the affected billing and wait for acknowledgement. Resolve
    persistent payer and ownership conflicts and unacknowledged deletions.
    Export and transfer a fresh inventory, then rerun the website verification
-   command above. Restore ``PAYMENT_CHECKOUT_PAUSED=False`` only after
+   command above. Keep checkout paused while resolving verification failures
+   after synchronization starts. Restore ``PAYMENT_CHECKOUT_PAUSED=False`` only after
    ``hosted_cutover verify`` exits successfully on that inventory.
 
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.
