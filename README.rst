@@ -33,10 +33,11 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
 
 Before enabling checkout, pause new payment initiation, finish or inventory
 outstanding Hosted payments and website renewals, and recover missing historical
-payment references. Set PAYMENT_LEGACY_PAYMENT_IDS to the explicit collection
+payment references. Set PAYMENT_LEGACY_PAYMENT_IDS on both deployments to the explicit collection
 of outstanding Hosted payment UUID strings that should retain payer-based
 authorization. Review legacy payer mismatches before listing those payments.
-Remove entries after settlement.
+Deploy the website owner checks before enabling snapshots. Remove entries after
+settlement.
 Compare website-linked Hosted billing IDs against Hosted's inventory before
 initialization. For pre-existing website-only IDs verify deletion with Hosted
 and replay the website's last snapshot as terminated, unpaid and with no
@@ -48,12 +49,26 @@ worker completion, customer IDs, historical payers and customer origins before
 reopening checkout. Resolve conflicting associations with the website operator.
 An incompatible origin blocks checkout and recurrence for that billing.
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.
-Monitor worker errors and association conflict logs. An established customer
-conflict also triggers delivery without payment references to apply access
-revocations. Daily reconciliation refreshes usage and permissions and retries
-durable deletion snapshots. Preserve the integrations sync table across deploys.
+Monitor worker errors and association conflict logs. When a linked billing reports
+``payment_customer_conflict``,
+compare the logged customer ID with the payer IDs of the referenced payments.
+Correct the association or historical references with the website operator and
+rerun synchronization for that billing. Hosted immediately resends the operational
+snapshot with empty payment references so administrator removals can proceed.
+Daily reconciliation refreshes usage and permissions and retries durable deletion
+snapshots. Preserve the integrations sync table across deploys.
 
 Hosted processes payments and recurrence. Before CRM staff issue a Hosted
 renewal invoice, verify its EUR amount, period and plan and confirm the linked
 customer has the Hosted origin. The invoice payment keeps its fixed total and
 later plan-priced renewals calculate applicable VAT.
+
+Commercial and access changes queue delivery after commit. Usage-only changes
+can take until the daily reconciliation to appear. Newly granted owners may
+need to sign in and retry after synchronization. Removals take effect on the
+website when it accepts the updated administrator set.
+
+Keep failed initial checkouts available for retry. Before manually removing an
+abandoned terminated billing, verify it has no projects, invoices, historical
+payment references or outstanding shared payments. Delete through Django and
+verify the website acknowledged the final snapshot with empty administrators.

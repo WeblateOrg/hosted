@@ -24,7 +24,7 @@ from celery.schedules import crontab
 from django.conf import settings
 from django.core.signing import dumps
 from django.db import OperationalError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from weblate.accounts.notifications import send_notification_email
 from weblate.billing.models import Billing, BillingEvent
@@ -228,6 +228,11 @@ def reconcile_hosted_billings():
             sync_hosted_billing.delay(billing_id)
         for billing_id in (
             BillingSyncState.objects.exclude(pk__in=Billing.objects.values("pk"))
+            .filter(
+                Q(deleted=False)
+                | Q(acknowledged_at__isnull=True)
+                | Q(acknowledged_at__lt=F("snapshot_at"))
+            )
             .values_list("pk", flat=True)
             .iterator()
         ):

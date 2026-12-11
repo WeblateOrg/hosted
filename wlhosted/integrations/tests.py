@@ -22,12 +22,13 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
 from time import sleep
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import httpx2
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth.hashers import make_password
 from django.core import mail
+from django.core.management import CommandError, call_command
 from django.core.signing import dumps, loads
 from django.db import connections, transaction
 from django.test import TestCase, TransactionTestCase
@@ -39,6 +40,7 @@ from weblate.auth.models import User
 from weblate.billing.models import Billing, BillingEvent, Invoice, Plan
 from weblate.trans.models import Project
 
+from wlhosted.integrations.forms import BillingForm, billing_customer
 from wlhosted.integrations.models import (
     BillingSyncState,
     UserSyncState,
@@ -321,6 +323,11 @@ class PaymentTest(TestCase):
         self.assertGreater(deleted.snapshot_at, old.snapshot_at)
         self.assertEqual(deleted.payload["administrators"], [])
         self.assertEqual(capture(pk).snapshot_at, deleted.snapshot_at)
+        deleted.acknowledged_at = deleted.snapshot_at
+        deleted.save(update_fields=["acknowledged_at"])
+        enqueue.reset_mock()
+        reconcile_hosted_billings()
+        enqueue.assert_not_called()
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
     def test_crm_invoice_and_mismatched_customer(self):
@@ -364,6 +371,86 @@ class PaymentTest(TestCase):
                 pending_payments()
         self.assertEqual(Payment.objects.get().state, Payment.PROCESSED)
         self.assertEqual(Billing.objects.count(), 1)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    def test_refresh_invalid_customer(self):
+        bill = self.create_trial()
+        correct = Customer.objects.create(origin=get_origin(), user_id=-1)
+        wrong = Customer.objects.create(origin="https://example.net", user_id=-1)
+        state = capture(bill.pk)
+        for cached_id in (correct.pk + wrong.pk + 1, wrong.pk):
+            state.customer_id = cached_id
+            state.save(update_fields=["customer_id"])
+            with patch(
+                "wlhosted.integrations.forms.deliver", return_value=correct.pk
+            ) as refresh:
+                self.assertEqual(billing_customer(bill.pk), correct)
+            refresh.assert_called_once()
+
+    @patch.object(BillingForm, "initiate_payment", side_effect=ValueError("test"))
+    def test_legacy_checkout_rollback(self, _initiate):
+        with self.assertRaises(ValueError):
+            self.create_payment()
+        self.assertFalse(Customer.objects.exists())
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
+    def test_administrator_eligibility(self, enqueue):
+        bill = self.create_trial()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.user.save(update_fields=["last_login"])
+            self.user.save()
+        enqueue.assert_not_called()
+        for field in ("is_active", "is_bot"):
+            with self.captureOnCommitCallbacks(execute=True):
+                setattr(self.user, field, not getattr(self.user, field))
+                self.user.save(update_fields=[field] if field == "is_active" else None)
+            enqueue.assert_called_once_with(bill.pk)
+            enqueue.reset_mock()
+
+    @override_settings(
+        PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
+    )
+    @patch("wlhosted.integrations.snapshots.fetch_url")
+    def test_timeout_response(self, fetch):
+        fetch.return_value = httpx2.Response(408)
+        with self.assertRaises(RetrySnapshot):
+            deliver(capture(self.create_trial().pk))
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    def test_mismatched_rejection(self):
+        bill = self.create_trial()
+        customer = Customer.objects.create(origin=get_origin(), user_id=-1)
+        payment = Payment.objects.create(
+            customer=customer,
+            state=Payment.REJECTED,
+            extra={"billing": bill.pk},
+            amount=1,
+        )
+        with self.assertLogs("wlhosted.integrations.models", level="ERROR") as logged:
+            pending_payments()
+            pending_payments()
+        self.assertEqual(len(logged.records), 1)
+        payment.refresh_from_db()
+        self.assertTrue(payment.extra["billing_rejection_logged"])
+        self.assertFalse(
+            bill.billinglog_set.filter(event=BillingEvent.PAYMENT_REJECTED).exists()
+        )
+
+    @override_settings(
+        PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
+    )
+    @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
+    @patch("wlhosted.integrations.tasks.reconcile_hosted_billings.delay")
+    def test_sync_command(self, full, single):
+        for overrides in ({"PAYMENT_SECRET": ""}, {"PAYMENT_SNAPSHOT_ENABLED": False}):
+            with override_settings(**overrides), self.assertRaises(CommandError):
+                call_command("sync_hosted_billings")
+        full.assert_not_called()
+        call_command("sync_hosted_billings", "1", "2")
+        self.assertEqual(single.call_args_list, [call(1), call(2)])
+        call_command("sync_hosted_billings")
+        full.assert_called_once_with()
 
     def test_create(self) -> None:
         response = self.client.get(reverse("create-billing"))
