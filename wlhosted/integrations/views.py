@@ -53,6 +53,7 @@ from wlhosted.integrations.forms import (
 )
 from wlhosted.integrations.models import (
     UserSyncState,
+    checkout_billings,
     get_user_sync_payload,
     handle_received_payment,
     legacy_payment,
@@ -78,15 +79,13 @@ def can_access_payment(user, payment):
         return payment.customer.user_id == user.pk
     return (
         matches_billing_customer(payment)
-        and Billing.objects.for_user(user)
-        .filter(pk=payment.extra.get("billing"))
-        .exists()
+        and checkout_billings(user).filter(pk=payment.extra.get("billing")).exists()
     )
 
 
 def get_default_billing(user):
     """Get trial billing for user to be upgraded."""
-    billings = Billing.objects.for_user(user).filter(state=Billing.STATE_TRIAL)
+    billings = checkout_billings(user).filter(state=Billing.STATE_TRIAL)
     if billings.count() == 1:
         return billings[0]
     return None
@@ -350,7 +349,7 @@ class CreateBillingView(FormView):
         kwargs = super().get_context_data(**kwargs)
         kwargs["plans"] = list(Plan.objects.public(self.request.user))
         default_billing = get_default_billing(self.request.user)
-        has_billing = Billing.objects.for_user(self.request.user).exists()
+        has_billing = checkout_billings(self.request.user).exists()
         if "billing" in self.request.GET or "plan" in self.request.GET:
             data = self.request.GET
         else:

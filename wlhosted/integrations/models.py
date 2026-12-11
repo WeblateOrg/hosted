@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from itertools import batched
@@ -32,7 +33,7 @@ from django.db.models.aggregates import Max
 from django.db.models.signals import post_save, pre_save
 from django.dispatch.dispatcher import receiver
 from django.utils import timezone
-from weblate.auth.models import User
+from weblate.auth.models import TeamMembership, User
 from weblate.billing.models import (
     Billing,
     BillingEvent,
@@ -63,8 +64,28 @@ def add_billing_owner(billing: Billing, user: User) -> None:
     billing.workspace.add_owner(user)
 
 
+def billing_owner_memberships():
+    return TeamMembership.objects.unlimited().filter(
+        user__is_active=True,
+        user__is_bot=False,
+        group__roles__permissions__codename="workspace.edit_members",
+    )
+
+
 def get_billing_owners(billing: Billing) -> Iterable[User]:
-    return billing.workspace.users_with_permission("workspace.edit_members")
+    memberships = billing_owner_memberships().filter(
+        group__defining_workspace_id=billing.workspace_id
+    )
+    return User.objects.filter(pk__in=memberships.values("user_id")).order()
+
+
+def checkout_billings(user: User):
+    if not settings.PAYMENT_SNAPSHOT_ENABLED:
+        return Billing.objects.for_user(user)
+    memberships = billing_owner_memberships().filter(user=user)
+    return Billing.objects.filter(
+        workspace_id__in=memberships.values("group__defining_workspace_id")
+    ).order_by("state")
 
 
 def normalize_payment_pk(value: object) -> uuid.UUID | None:
@@ -215,32 +236,46 @@ def get_hosted_payment_log_details(
     )
 
 
+def rejected_payment_billing(payment: Payment) -> Billing | None:
+    billing_id = payment.extra.get("billing")
+    if not billing_id:
+        return None
+    billing = Billing.objects.select_related("plan").filter(pk=billing_id).first()
+    reference = hashlib.sha256(payment.pk.bytes).hexdigest()[:16]
+    logger = logging.getLogger(__name__)
+    if billing is None:
+        logger.info("Rejected Hosted payment %s: billing deleted or missing", reference)
+        return None
+    if not legacy_payment(payment):
+        state = BillingSyncState.objects.filter(pk=billing.pk).first()
+        if state and state.deleted:
+            logger.info(
+                "Rejected Hosted payment %s: billing deleted or missing", reference
+            )
+            return None
+        if not state or state.customer_id is None:
+            logger.warning(
+                "Rejected Hosted payment %s: customer association missing", reference
+            )
+            return None
+        if state.customer_id != payment.customer_id:
+            logger.error("Rejected Hosted payment %s: customer mismatch", reference)
+            return None
+    return billing if payment.customer.origin == get_origin() else None
+
+
 def log_rejected_payment(payment: Payment) -> None:
     if payment.extra.get("billing_rejection_logged"):
         return
-    billing_id = payment.extra.get("billing")
-    if billing_id and not matches_billing_customer(payment):
-        logging.getLogger(__name__).error(
-            "Customer mismatch for rejected Hosted payment %s (billing %s)",
-            payment.pk,
-            billing_id,
-        )
-        billing_id = None
-    if not billing_id:
-        payment.extra = {**payment.extra, "billing_rejection_logged": True}
-        payment.save(update_fields=["extra"])
-        return
-    try:
-        billing = Billing.objects.select_related("plan").get(pk=billing_id)
-    except Billing.DoesNotExist:
-        payment.extra = {**payment.extra, "billing_rejection_logged": True}
-        payment.save(update_fields=["extra"])
-        return
+    billing = rejected_payment_billing(payment)
     payment_id = str(payment.pk)
-    if not billing.billinglog_set.filter(
-        event=BillingEvent.PAYMENT_REJECTED,
-        details__payment_id=payment_id,
-    ).exists():
+    if (
+        billing is not None
+        and not billing.billinglog_set.filter(
+            event=BillingEvent.PAYMENT_REJECTED,
+            details__payment_id=payment_id,
+        ).exists()
+    ):
         billing.billinglog_set.create(
             event=BillingEvent.PAYMENT_REJECTED,
             summary=f"Payment rejected via {payment.pk}",
@@ -450,19 +485,25 @@ def prepare_user_changes(sender, instance, update_fields=None, **kwargs) -> None
             for field in ("is_active", "is_bot")
         )
         for field in fields:
-            if getattr(old, field) != getattr(instance, field):
+            if (update_fields is None or field in update_fields) and getattr(
+                old, field
+            ) != getattr(instance, field):
                 changed[field] = getattr(instance, field)
     instance._wlhosted_sync_changes = changed or None
 
 
 @receiver(post_save, sender=User)
 @disable_for_loaddata
-def propagate_user_changes(sender, instance, created=False, **kwargs) -> None:
+def propagate_user_changes(
+    sender, instance, created=False, update_fields=None, **kwargs
+) -> None:
     if created:
         queue_user_sync(instance)
         return
     changes = getattr(instance, "_wlhosted_sync_changes", None)
     if changes:
+        if update_fields is not None:
+            instance = User.objects.get(pk=instance.pk)
         queue_user_sync(instance, changes)
 
 

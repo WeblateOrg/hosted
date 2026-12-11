@@ -72,3 +72,28 @@ Keep failed initial checkouts available for retry. Before manually removing an
 abandoned terminated billing, verify it has no projects, invoices, historical
 payment references or outstanding shared payments. Delete through Django and
 verify the website acknowledged the final snapshot with empty administrators.
+
+Interactive checkout on an existing synchronized billing requires an active
+human user with an unrestricted workspace team membership granting
+``workspace.edit_members``. Global billing administrators and superusers need
+that membership too. A new billing grants its purchaser workspace ownership.
+
+Coordinated staging acceptance
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Record the Hosted and website revisions, test time, and observed result for
+each check. Use a shared staging payments database, test payment backend, OIDC
+sign-in, and running synchronization workers.
+
+* Complete a first purchase, including a retry after association lookup fails.
+  Confirm one billing, one authoritative customer, and one settled payment.
+* Buy for an existing billing and verify the shared customer ID is reused.
+* Grant workspace administration, synchronize, and complete checkout as the
+  new owner. Sign in from the website payment URL and verify the return URL
+  identifies the same payment.
+* Remove the last qualifying membership for that customer. Verify Hosted
+  denies initiation and return immediately, then verify website access is
+  denied once the revocation snapshot is acknowledged.
+* Settle a CRM-issued renewal and verify Hosted extends the paid period once.
+* Run a scheduled repeat without a browser session and verify Hosted settles it.
+* Complete an inventoried legacy payment as the original payer during cutover.

@@ -38,7 +38,11 @@ from weblate.billing.models import (
 from weblate.trans.defines import FULLNAME_LENGTH
 from weblate.utils.validators import validate_fullname
 
-from wlhosted.integrations.models import BillingSyncState, add_billing_owner
+from wlhosted.integrations.models import (
+    BillingSyncState,
+    add_billing_owner,
+    checkout_billings,
+)
 from wlhosted.integrations.snapshots import SnapshotError, capture, deliver
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, date_format, get_period_delta
@@ -93,7 +97,7 @@ class ChooseBillingForm(forms.Form):
         super().__init__(*args, **kwargs)
         cast(
             "forms.ModelChoiceField", self.fields["billing"]
-        ).queryset = Billing.objects.for_user(user)
+        ).queryset = checkout_billings(user)
 
 
 class BillingForm(ChooseBillingForm):
@@ -143,7 +147,7 @@ class BillingForm(ChooseBillingForm):
                     "Could not confirm the billing customer. Please retry this billing later."
                 )
             ) from exc
-        if not Billing.objects.for_user(user).filter(pk=billing.pk).exists():
+        if not checkout_billings(user).filter(pk=billing.pk).exists():
             raise ValidationError(_("You cannot manage this billing."))
         return billing, customer
 
