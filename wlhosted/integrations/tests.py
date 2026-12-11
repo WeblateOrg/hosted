@@ -495,12 +495,14 @@ class PaymentTest(TestCase):
         membership.limit_languages.add(Language.objects.get(code="en"))
         check(False)
         membership.limit_languages.clear()
+        check(True)
         for field in ("is_active", "is_bot"):
             setattr(self.user, field, not getattr(self.user, field))
             self.user.save(update_fields=[field])
             check(False)
             setattr(self.user, field, not getattr(self.user, field))
             self.user.save(update_fields=[field])
+            check(True)
 
     @override_settings(PAYMENT_SECRET=TEST_PAYMENT_SECRET)
     @patch("wlhosted.integrations.tasks.notify_user_change.delay")
