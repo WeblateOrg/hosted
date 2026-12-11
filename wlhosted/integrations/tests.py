@@ -17,6 +17,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
+import hashlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -36,8 +37,9 @@ from django.test.utils import CaptureQueriesContext, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from weblate.accounts.models import AuditLog
-from weblate.auth.models import User
+from weblate.auth.models import Permission, Role, User
 from weblate.billing.models import Billing, BillingEvent, Invoice, Plan
+from weblate.lang.models import Language
 from weblate.trans.models import Project
 
 from wlhosted.integrations.forms import BillingForm, billing_customer
@@ -45,8 +47,11 @@ from wlhosted.integrations.models import (
     BillingSyncState,
     UserSyncState,
     add_billing_owner,
+    checkout_billings,
+    get_billing_owners,
     get_billing_payment,
     get_user_sync_payload,
+    get_user_sync_profile,
     queue_user_sync,
     sync_billing_customer_name,
 )
@@ -418,24 +423,101 @@ class PaymentTest(TestCase):
             deliver(capture(self.create_trial().pk))
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
-    def test_mismatched_rejection(self):
+    def test_unattributed_rejections(self):
         bill = self.create_trial()
         customer = Customer.objects.create(origin=get_origin(), user_id=-1)
-        payment = Payment.objects.create(
-            customer=customer,
-            state=Payment.REJECTED,
-            extra={"billing": bill.pk},
-            amount=1,
+        for missing, deleted, association, level, reason in (
+            (True, False, None, "INFO", "billing deleted or missing"),
+            (False, True, customer.pk, "INFO", "billing deleted or missing"),
+            (False, False, None, "WARNING", "customer association missing"),
+            (False, False, customer.pk + 1, "ERROR", "customer mismatch"),
+        ):
+            with self.subTest(reason=reason, deleted=deleted):
+                BillingSyncState.objects.update_or_create(
+                    pk=bill.pk,
+                    defaults={"customer_id": association, "deleted": deleted},
+                )
+                payment = Payment.objects.create(
+                    customer=customer,
+                    state=Payment.REJECTED,
+                    extra={"billing": bill.pk + 200 if missing else bill.pk},
+                    amount=1,
+                )
+                with self.assertLogs(
+                    "wlhosted.integrations.models", level=level
+                ) as logged:
+                    pending_payments()
+                    pending_payments()
+                fingerprint = hashlib.sha256(payment.pk.bytes).hexdigest()[:16]
+                self.assertEqual(
+                    logged.output,
+                    [
+                        f"{level}:wlhosted.integrations.models:Rejected Hosted payment {fingerprint}: {reason}"
+                    ],
+                )
+                payment.refresh_from_db()
+                self.assertTrue(payment.extra["billing_rejection_logged"])
+                self.assertFalse(
+                    bill.billinglog_set.filter(
+                        event=BillingEvent.PAYMENT_REJECTED
+                    ).exists()
+                )
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    def test_checkout_matches_snapshot_owners(self):
+        bill = self.create_trial()
+        membership = self.user.team_memberships.get(
+            group__defining_workspace=bill.workspace
         )
-        with self.assertLogs("wlhosted.integrations.models", level="ERROR") as logged:
-            pending_payments()
-            pending_payments()
-        self.assertEqual(len(logged.records), 1)
-        payment.refresh_from_db()
-        self.assertTrue(payment.extra["billing_rejection_logged"])
-        self.assertFalse(
-            bill.billinglog_set.filter(event=BillingEvent.PAYMENT_REJECTED).exists()
+        role = Role.objects.create(name="Checkout permission test")
+        membership.group.roles.set([role])
+
+        def check(expected):
+            self.assertEqual(
+                checkout_billings(self.user).filter(pk=bill.pk).exists(), expected
+            )
+            self.assertEqual(self.user in get_billing_owners(bill), expected)
+
+        role.permissions.set(Permission.objects.filter(codename="workspace.edit"))
+        check(False)
+        with patch.object(User, "has_perm", return_value=True):
+            check(False)
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_superuser"])
+        check(False)
+        role.permissions.set(
+            Permission.objects.filter(codename="workspace.edit_members")
         )
+        check(True)
+        self.user.is_superuser = False
+        self.user.save(update_fields=["is_superuser"])
+        check(True)
+        membership.limit_languages.add(Language.objects.get(code="en"))
+        check(False)
+        membership.limit_languages.clear()
+        for field in ("is_active", "is_bot"):
+            setattr(self.user, field, not getattr(self.user, field))
+            self.user.save(update_fields=[field])
+            check(False)
+            setattr(self.user, field, not getattr(self.user, field))
+            self.user.save(update_fields=[field])
+
+    @override_settings(PAYMENT_SECRET=TEST_PAYMENT_SECRET)
+    @patch("wlhosted.integrations.tasks.notify_user_change.delay")
+    def test_partial_profile_save(self, notify):
+        profile = get_user_sync_profile(self.user)
+        self.user.username = "unsaved"
+        self.user.email = "persisted@example.org"
+        self.user.is_active = False
+        with self.captureOnCommitCallbacks(execute=True):
+            self.user.save(update_fields=["last_login"])
+        notify.assert_not_called()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.user.save(update_fields=["email"])
+        notify.assert_called_once()
+        payload = notify.call_args.args[0]
+        self.assertEqual(payload["changes"], {"email": self.user.email})
+        self.assertEqual(payload["profile"], {**profile, "email": self.user.email})
 
     @override_settings(
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
