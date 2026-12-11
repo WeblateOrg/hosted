@@ -155,6 +155,8 @@ class BillingForm(ChooseBillingForm):
         return billing, customer
 
     def create_payment(self, user: User) -> Payment:
+        if settings.PAYMENT_CHECKOUT_PAUSED:
+            raise ValidationError(_("New Hosted payments are temporarily paused."))
         if settings.PAYMENT_SNAPSHOT_ENABLED:
             billing, customer = self.resolve_customer(user)
         with transaction.atomic(using="payments_db"):

@@ -11,6 +11,10 @@
 {% block content %}
   <div class="container-fluid">
 
+    {% if checkout_paused %}
+      <div class="alert alert-info">{% translate "New Hosted payments are temporarily paused." %}</div>
+    {% endif %}
+
     {% if not choose_billing and not billing %}
       <div class="card">
         <div class="card-header">
@@ -105,7 +109,7 @@
                           class="btn btn-primary btn-spaced"
                           name="period"
                           value="m"
-                          {% if billing and not plan.would_fit %}disabled{% endif %}>
+                          {% if checkout_paused or billing and not plan.would_fit %}disabled{% endif %}>
                     <span class="fs-5">{% blocktranslate with price=plan.price|intcomma %}{{ price }} EUR / month{% endblocktranslate %}</span>
                     <br>
                     <small>{% blocktranslate with price=plan.vat_price|intcomma %}{{ price }} EUR including VAT{% endblocktranslate %}</small>
@@ -116,7 +120,7 @@
                           class="btn btn-primary btn-spaced"
                           name="period"
                           value="y"
-                          {% if billing and not plan.would_fit %}disabled{% endif %}>
+                          {% if checkout_paused or billing and not plan.would_fit %}disabled{% endif %}>
                     <span class="fs-5">{% blocktranslate with price=plan.yearly_price|intcomma %}{{ price }} EUR / year{% endblocktranslate %}</span>
                     <br>
                     <small>{% blocktranslate with price=plan.vat_yearly_price|intcomma %}{{ price }} EUR including VAT{% endblocktranslate %}</small>

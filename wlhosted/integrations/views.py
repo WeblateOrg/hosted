@@ -348,6 +348,7 @@ class CreateBillingView(FormView):
 
     def get_context_data(self, **kwargs: object) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        context["checkout_paused"] = settings.PAYMENT_CHECKOUT_PAUSED
         context["plans"] = list(Plan.objects.public(self.request.user))
         default_billing = get_default_billing(self.request.user)
         has_billing = checkout_billings(self.request.user).exists()

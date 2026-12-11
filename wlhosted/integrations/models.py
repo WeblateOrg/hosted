@@ -385,6 +385,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
 
 
 class HostedConf(AppConf):
+    CHECKOUT_PAUSED = False
     SNAPSHOT_ENABLED = False
     LEGACY_PAYMENT_IDS = ()
     REDIRECT_URL = "https://weblate.org/{language}/payment/{uuid}/"

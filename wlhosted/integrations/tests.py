@@ -20,9 +20,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Barrier
 from time import sleep
 from typing import TYPE_CHECKING
@@ -42,6 +46,7 @@ from django.utils import timezone
 from weblate.accounts.models import AuditLog
 from weblate.auth.models import Permission, Role, User
 from weblate.billing.models import Billing, BillingEvent, Invoice, Plan
+from weblate.billing.tasks import notify_expired
 from weblate.lang.models import Language
 from weblate.trans.models import Project
 
@@ -1068,6 +1073,91 @@ class PaymentTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].subject, "[Weblate] Your billing plan was paid")
 
+    @override_settings(
+        PAYMENT_CHECKOUT_PAUSED=True,
+        PAYMENT_ENABLED=True,
+        PAYMENT_SNAPSHOT_ENABLED=True,
+    )
+    def test_checkout_pause(self) -> None:
+        billing = self.create_trial()
+        count = Billing.objects.count()
+        url = reverse("create-billing")
+        with patch("wlhosted.integrations.forms.billing_customer") as resolve:
+            for params in (
+                {"plan": self.plan_a.pk, "period": "m"},
+                {"plan": self.plan_b.pk, "period": "y", "billing": billing.pk},
+            ):
+                for response in (
+                    self.client.post(url, params, follow=True),
+                    self.client.get(url, {**params, "do": "1"}, follow=True),
+                ):
+                    self.assertContains(
+                        response, "New Hosted payments are temporarily paused."
+                    )
+            resolve.assert_not_called()
+        self.assertEqual(Billing.objects.count(), count)
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Customer.objects.exists())
+
+    @override_settings(PAYMENT_CHECKOUT_PAUSED=True, PAYMENT_ENABLED=True)
+    def test_cutover_keeps_expiry_email_actions(self) -> None:
+        billing = self.create_trial()
+        for plan, action in (
+            (self.plan_b, "New payment"),
+            (self.plan_d, "Request approval for Libre hosting"),
+        ):
+            Billing.objects.filter(pk=billing.pk).update(
+                plan=plan, expiry=timezone.now(), state=Billing.STATE_TRIAL
+            )
+            notify_expired()
+            message = mail.outbox[-1]
+            if not isinstance(message, mail.EmailMultiAlternatives):
+                self.fail("Expected a billing notification with an HTML alternative")
+            self.assertIn(action, str(message.alternatives[0][0]))
+
+    def test_cutover_inventory_and_recovery(self) -> None:
+        bill = self.create_trial()
+        self.create_payment()
+        payment = Payment.objects.get()
+        output = StringIO()
+        call_command("hosted_cutover", "inventory", "--format=json", stdout=output)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["outstanding"][0]["payment"], str(payment.pk))
+        self.assertIsNone(data["outstanding"][0]["billing"])
+        self.assertTrue(data["outstanding"][0]["legacy_candidate"])
+        bill.billinglog_set.create(
+            event=BillingEvent.PAYMENT, summary=f"Billing paid via {payment.pk}"
+        )
+        with TemporaryDirectory() as directory:
+            reviewed = Path(directory) / "reviewed.json"
+            reviewed.write_text(
+                json.dumps(
+                    [
+                        {
+                            "billing": bill.pk,
+                            "payment": str(payment.pk),
+                            "customer": payment.customer_id,
+                        }
+                    ]
+                )
+            )
+            args = ["hosted_cutover", "recover", "--reviewed", str(reviewed)]
+            with self.assertRaises(CommandError):
+                call_command(*args, "--apply")
+            payment.state = Payment.PROCESSED
+            payment.save(update_fields=["state"])
+            call_command(*args, stdout=output)
+            bill.refresh_from_db()
+            self.assertNotIn(str(payment.pk), bill.payment.get("all", []))
+            call_command(*args, "--apply", stdout=output)
+            call_command(*args, "--apply", stdout=output)
+            bill.refresh_from_db()
+            self.assertEqual(bill.payment["all"], [str(payment.pk)])
+            payment.extra["billing"] = bill.pk + 1
+            payment.save(update_fields=["extra"])
+            with self.assertRaises(CommandError):
+                call_command(*args, "--apply")
+
     def test_error_handling(self) -> None:
         response = self.client.post(reverse("create-billing"))
         self.assertContains(response, "This field is required")
@@ -1086,6 +1176,7 @@ class PaymentTest(TestCase):
             reverse("create-billing"),
         )
         self.create_payment()
+        self.enterContext(override_settings(PAYMENT_CHECKOUT_PAUSED=True))
         payment = Payment.objects.all()[0]
         bill_url = reverse("billing")
         create_url = reverse("create-billing")
@@ -1503,6 +1594,7 @@ class PaymentTest(TestCase):
         self.assertEqual(bill.payment["recurring"], str(payment.pk))
         self.assertEqual(bill.customer_name, "Michal Čihař")
 
+        self.enterContext(override_settings(PAYMENT_CHECKOUT_PAUSED=True))
         self.run_recurring()
 
         # Complete the payment (we've faked the payment server above)
