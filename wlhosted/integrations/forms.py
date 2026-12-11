@@ -52,11 +52,14 @@ def billing_customer(billing_id):
         .values_list("customer_id", flat=True)
         .first()
     )
-    if not customer_id:
-        snapshot = capture(billing_id)
-        if snapshot is None or snapshot.deleted:
-            raise SnapshotError("Billing disappeared during checkout")
-        customer_id = deliver(snapshot)
+    if customer_id:
+        cached = Customer.objects.filter(pk=customer_id, origin=get_origin()).first()
+        if cached is not None:
+            return cached
+    snapshot = capture(billing_id)
+    if snapshot is None or snapshot.deleted:
+        raise SnapshotError("Billing disappeared during checkout")
+    customer_id = deliver(snapshot)
     customer = Customer.objects.get(pk=customer_id)
     if customer.origin != get_origin():
         raise SnapshotError(
@@ -121,37 +124,38 @@ class BillingForm(ChooseBillingForm):
     def resolve_customer(self, user):
         billing = self.cleaned_data["billing"]
         plan = self.cleaned_data["plan"]
-        if settings.PAYMENT_SNAPSHOT_ENABLED:
-            if billing is None:
-                with transaction.atomic():
-                    billing = Billing.objects.create(
-                        plan=plan, state=Billing.STATE_TERMINATED, paid=False
-                    )
-                    add_billing_owner(billing, user)
-                    billing.billinglog_set.create(event=BillingEvent.CREATED, user=user)
-                self.cleaned_data["billing"] = billing
-            try:
-                customer = billing_customer(billing.pk)
-            except (SnapshotError, OperationalError, Customer.DoesNotExist) as exc:
-                LOGGER.exception(
-                    "Cannot resolve Hosted customer for billing %s", billing.pk
+        if billing is None:
+            with transaction.atomic():
+                billing = Billing.objects.create(
+                    plan=plan, state=Billing.STATE_TERMINATED, paid=False
                 )
-                raise ValidationError(
-                    _(
-                        "Could not confirm the billing customer. Please retry this billing later."
-                    )
-                ) from exc
-            if not Billing.objects.for_user(user).filter(pk=billing.pk).exists():
-                raise ValidationError(_("You cannot manage this billing."))
-        else:
-            customer = Customer.objects.get_or_create(
-                origin=get_origin(), user_id=user.id, defaults={"email": user.email}
-            )[0]
+                add_billing_owner(billing, user)
+                billing.billinglog_set.create(event=BillingEvent.CREATED, user=user)
+            self.cleaned_data["billing"] = billing
+        try:
+            customer = billing_customer(billing.pk)
+        except (SnapshotError, OperationalError, Customer.DoesNotExist) as exc:
+            LOGGER.exception(
+                "Cannot resolve Hosted customer for billing %s", billing.pk
+            )
+            raise ValidationError(
+                _(
+                    "Could not confirm the billing customer. Please retry this billing later."
+                )
+            ) from exc
+        if not Billing.objects.for_user(user).filter(pk=billing.pk).exists():
+            raise ValidationError(_("You cannot manage this billing."))
         return billing, customer
 
     def create_payment(self, user):
-        billing, customer = self.resolve_customer(user)
+        if settings.PAYMENT_SNAPSHOT_ENABLED:
+            billing, customer = self.resolve_customer(user)
         with transaction.atomic(using="payments_db"):
+            if not settings.PAYMENT_SNAPSHOT_ENABLED:
+                billing = self.cleaned_data["billing"]
+                customer = Customer.objects.get_or_create(
+                    origin=get_origin(), user_id=user.id, defaults={"email": user.email}
+                )[0]
             return self.initiate_payment(user, billing, customer)
 
     def initiate_payment(self, user, billing, customer):

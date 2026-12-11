@@ -216,11 +216,16 @@ def get_hosted_payment_log_details(
 
 
 def log_rejected_payment(payment: Payment) -> None:
-    if not matches_billing_customer(payment) or payment.extra.get(
-        "billing_rejection_logged"
-    ):
+    if payment.extra.get("billing_rejection_logged"):
         return
     billing_id = payment.extra.get("billing")
+    if billing_id and not matches_billing_customer(payment):
+        logging.getLogger(__name__).error(
+            "Customer mismatch for rejected Hosted payment %s (billing %s)",
+            payment.pk,
+            billing_id,
+        )
+        billing_id = None
     if not billing_id:
         payment.extra = {**payment.extra, "billing_rejection_logged": True}
         payment.save(update_fields=["extra"])
@@ -426,9 +431,10 @@ def queue_user_sync(user: User, changes: dict[str, object] | None = None) -> Non
 
 @receiver(pre_save, sender=User)
 @disable_for_loaddata
-def prepare_user_changes(sender, instance, **kwargs) -> None:
+def prepare_user_changes(sender, instance, update_fields=None, **kwargs) -> None:
     if instance.is_anonymous:
         return
+    instance._billing_admin_changed = False
     fields = ("username", "last_name", "email", "is_active")
     changed = {}
 
@@ -438,6 +444,11 @@ def prepare_user_changes(sender, instance, **kwargs) -> None:
         except User.DoesNotExist:
             instance._wlhosted_sync_changes = None
             return
+        instance._billing_admin_changed = any(
+            (update_fields is None or field in update_fields)
+            and getattr(old, field) != getattr(instance, field)
+            for field in ("is_active", "is_bot")
+        )
         for field in fields:
             if getattr(old, field) != getattr(instance, field):
                 changed[field] = getattr(instance, field)

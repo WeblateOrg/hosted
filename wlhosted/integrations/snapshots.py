@@ -150,7 +150,7 @@ def post_snapshot(payload):
         )
     except httpx2.RequestError as exc:
         raise RetrySnapshot("Hosted snapshot delivery failed") from exc
-    if response.status_code >= 500 or response.status_code == 429:
+    if response.status_code >= 500 or response.status_code in {408, 429}:
         raise RetrySnapshot(f"Website returned HTTP {response.status_code}")
     try:
         body = response.json()

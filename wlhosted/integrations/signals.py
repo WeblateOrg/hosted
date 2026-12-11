@@ -97,7 +97,11 @@ def membership_changed(instance, raw=False, **kwargs):
 
 @receiver(post_save, sender=User)
 def administrator_changed(instance, raw=False, **kwargs):
-    if settings.PAYMENT_SNAPSHOT_ENABLED and not raw:
+    if (
+        settings.PAYMENT_SNAPSHOT_ENABLED
+        and not raw
+        and getattr(instance, "_billing_admin_changed", False)
+    ):
         queue_workspaces(
             instance.team_memberships.values("group__defining_workspace_id")
         )

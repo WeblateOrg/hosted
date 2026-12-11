@@ -29,6 +29,7 @@ from django.core.signing import BadSignature, SignatureExpired, dumps, loads
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
@@ -330,7 +331,13 @@ class CreateBillingView(FormView):
             if billing := form.cleaned_data.get("billing"):
                 messages.error(self.request, exc.messages[0])
                 return redirect(
-                    f"{self.request.path}?billing={billing.pk}&plan={form.cleaned_data['plan'].pk}"
+                    reverse(
+                        "create-billing",
+                        query={
+                            "billing": billing.pk,
+                            "plan": form.cleaned_data["plan"].pk,
+                        },
+                    )
                 )
             return self.form_invalid(form)
         return HttpResponseRedirect(payment.get_payment_url())
