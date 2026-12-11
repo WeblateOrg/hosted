@@ -94,9 +94,11 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
    first sign-in is informational; a known identity missing its grant needs
    attention. Settlement, recurrence and administrator changes can overtake
    the export. Retry with a fresh inventory. If timestamps still differ,
-   synchronize the affected billing, wait for acknowledgement and export again.
-   Resolve persistent payer and ownership conflicts and unacknowledged deletions
-   before restoring ``PAYMENT_CHECKOUT_PAUSED=False``.
+   synchronize the affected billing and wait for acknowledgement. Resolve
+   persistent payer and ownership conflicts and unacknowledged deletions.
+   Export and transfer a fresh inventory, then rerun the website verification
+   command above. Restore ``PAYMENT_CHECKOUT_PAUSED=False`` only after
+   ``hosted_cutover verify`` exits successfully on that inventory.
 
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.
 Monitor worker errors and association conflict logs. When a linked billing reports
