@@ -64,7 +64,7 @@ def add_billing_owner(billing: Billing, user: User) -> None:
     billing.workspace.add_owner(user)
 
 
-def billing_owner_memberships():
+def billing_owner_memberships() -> models.QuerySet[TeamMembership]:
     return TeamMembership.objects.unlimited().filter(
         user__is_active=True,
         user__is_bot=False,
@@ -79,7 +79,7 @@ def get_billing_owners(billing: Billing) -> Iterable[User]:
     return User.objects.filter(pk__in=memberships.values("user_id")).order()
 
 
-def checkout_billings(user: User):
+def checkout_billings(user: User) -> models.QuerySet[Billing]:
     if not settings.PAYMENT_SNAPSHOT_ENABLED:
         return Billing.objects.for_user(user)
     memberships = billing_owner_memberships().filter(user=user)
@@ -403,7 +403,7 @@ class BillingSyncState(models.Model):
     payload = models.JSONField(default=dict)
     deleted = models.BooleanField(default=False)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.pk)
 
 
@@ -466,7 +466,12 @@ def queue_user_sync(user: User, changes: dict[str, object] | None = None) -> Non
 
 @receiver(pre_save, sender=User)
 @disable_for_loaddata
-def prepare_user_changes(sender, instance, update_fields=None, **kwargs) -> None:
+def prepare_user_changes(
+    sender: type[User],
+    instance: User,
+    update_fields: frozenset[str] | None = None,
+    **kwargs: object,
+) -> None:
     if instance.is_anonymous:
         return
     instance._billing_admin_changed = False
@@ -495,7 +500,11 @@ def prepare_user_changes(sender, instance, update_fields=None, **kwargs) -> None
 @receiver(post_save, sender=User)
 @disable_for_loaddata
 def propagate_user_changes(
-    sender, instance, created=False, update_fields=None, **kwargs
+    sender: type[User],
+    instance: User,
+    created: bool = False,
+    update_fields: frozenset[str] | None = None,
+    **kwargs: object,
 ) -> None:
     if created:
         queue_user_sync(instance)

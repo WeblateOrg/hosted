@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -64,6 +64,7 @@ from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
 
 if TYPE_CHECKING:
+    from django.http import HttpResponse, HttpResponseBase
     from weblate.auth.models import AuthenticatedHttpRequest
 
 
@@ -74,7 +75,7 @@ USER_ENSURE_RESPONSE_SALT = "weblate.user-ensure-response"
 USERNAME_ALLOWED_RE = re.compile(r"[^\w.@+-]+")
 
 
-def can_access_payment(user, payment):
+def can_access_payment(user: User, payment: Payment) -> bool:
     if legacy_payment(payment):
         return payment.customer.user_id == user.pk
     return (
@@ -83,7 +84,7 @@ def can_access_payment(user, payment):
     )
 
 
-def get_default_billing(user):
+def get_default_billing(user: User) -> Billing | None:
     """Get trial billing for user to be upgraded."""
     billings = checkout_billings(user).filter(state=Billing.STATE_TRIAL)
     if billings.count() == 1:
@@ -266,7 +267,7 @@ class CreateBillingView(FormView):
         result["user"] = self.request.user
         return result
 
-    def handle_payment(self, request):
+    def handle_payment(self, request: AuthenticatedHttpRequest) -> HttpResponseBase:
         try:
             payment = Payment.objects.select_for_update().get(
                 uuid=request.GET["payment"],
@@ -319,7 +320,7 @@ class CreateBillingView(FormView):
                 return self.handle_payment(request)
         return super().get(request, *args, **kwargs)
 
-    def form_valid(self, form):
+    def form_valid(self, form: BillingForm) -> HttpResponse:
         if not settings.PAYMENT_ENABLED:
             messages.error(self.request, _("Payments are temporarily inactive."))
             return redirect("create-billing")
@@ -345,9 +346,9 @@ class CreateBillingView(FormView):
         show_form_errors(self.request, form)
         return super().form_invalid(form)
 
-    def get_context_data(self, **kwargs):
-        kwargs = super().get_context_data(**kwargs)
-        kwargs["plans"] = list(Plan.objects.public(self.request.user))
+    def get_context_data(self, **kwargs: object) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["plans"] = list(Plan.objects.public(self.request.user))
         default_billing = get_default_billing(self.request.user)
         has_billing = checkout_billings(self.request.user).exists()
         if "billing" in self.request.GET or "plan" in self.request.GET:
@@ -355,19 +356,19 @@ class CreateBillingView(FormView):
         else:
             data = None
         form = ChooseBillingForm(self.request.user, data)
-        kwargs["selected_plan"] = None
+        context["selected_plan"] = None
         if form.is_valid():
-            kwargs["billing"] = form.cleaned_data["billing"]
-            kwargs["selected_plan"] = form.cleaned_data["plan"]
+            context["billing"] = form.cleaned_data["billing"]
+            context["selected_plan"] = form.cleaned_data["plan"]
         elif data is None:
-            kwargs["billing"] = default_billing
+            context["billing"] = default_billing
         else:
-            kwargs["billing"] = None
+            context["billing"] = None
         # Show billing selection if needed (hide for upgrades and
         # when user has no billing plan)
         if has_billing and "upgrade" not in self.request.GET:
-            kwargs["choose_billing"] = form
-        if kwargs["billing"]:
-            for plan in kwargs["plans"]:
-                plan.would_fit = kwargs["billing"].in_display_limits(plan)
-        return kwargs
+            context["choose_billing"] = form
+        if context["billing"]:
+            for plan in context["plans"]:
+                plan.would_fit = context["billing"].in_display_limits(plan)
+        return context
