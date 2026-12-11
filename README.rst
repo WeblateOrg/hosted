@@ -31,23 +31,67 @@ same shared payments database, PAYMENT_SECRET, and synchronized clocks. Deploy
 the Hosted migrations to the default database and update all web, Celery worker
 and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
 
-Before enabling checkout, pause new payment initiation, finish or inventory
-outstanding Hosted payments and website renewals, and recover missing historical
-payment references. Set PAYMENT_LEGACY_PAYMENT_IDS on both deployments to the explicit collection
-of outstanding Hosted payment UUID strings that should retain payer-based
-authorization. Review legacy payer mismatches before listing those payments.
-Deploy the website owner checks before enabling snapshots. Remove entries after
-settlement.
-Compare website-linked Hosted billing IDs against Hosted's inventory before
-initialization. For pre-existing website-only IDs verify deletion with Hosted
-and replay the website's last snapshot as terminated, unpaid and with no
-administrators using a newer timestamp and the documented signature.
+#. Run the inventory on Hosted before the maintenance window. Transfer the resulting
+   file to the website operator and run the audit using the release containing the
+   cutover commands. The website command can run as a separate management process
+   before switching the serving website release. Both commands are read-only.
 
-Enable PAYMENT_SNAPSHOT_ENABLED and run ``weblate sync_hosted_billings``.
-This queues registration for all billings, including terminated ones. Verify
-worker completion, customer IDs, historical payers and customer origins before
-reopening checkout. Resolve conflicting associations with the website operator.
-An incompatible origin blocks checkout and recurrence for that billing.
+   .. code-block:: sh
+
+      weblate hosted_cutover inventory --format=json > hosted-inventory.json
+      python manage.py hosted_cutover audit --hosted-inventory hosted-inventory.json --format=json > audit.json
+
+   Both website modes write the complete report before returning a nonzero status
+   for blocking findings. Omit the format option for a human-readable report.
+   Treat reports as internal: they contain payment UUIDs that may grant access
+   to grandfathered payments.
+
+#. Resolve historical findings. The inventory labels each UUID by its source:
+   billing history, the recurring pointer, or an invoice. The website also checks
+   processed billing tags and recurring-payment links. If a successful Hosted
+   payment event identifies a missing UUID, review the billing, payer and origin.
+   Copy only approved entries from the audit's ``review_references`` array into
+   ``reviewed.json``, for example
+   ``[{"billing": 42, "payment": "12345678-1234-4234-8234-123456789abc", "customer": 17}]``.
+   Preview and then apply the same file on Hosted:
+
+   .. code-block:: sh
+
+      weblate hosted_cutover recover --reviewed reviewed.json
+      weblate hosted_cutover recover --reviewed reviewed.json --apply
+
+   Recovery rechecks live evidence and appends verified references under a billing
+   lock. Investigate unavailable or conflicting payments, paid billings without
+   evidence and incompatible customer origins with the website operator.
+
+#. Set ``PAYMENT_CHECKOUT_PAUSED=True`` across Hosted web instances, drain requests
+   already in flight, then repeat the inventory and audit. Leave ``PAYMENT_ENABLED``
+   at its deployed value. Payment returns, settlement and automatic recurrence
+   continue. Finish open checkouts, reconcile pending provider attempts, wait
+   for accepted payments to settle, and review outstanding website invoices.
+   Configure the same reviewed ``PAYMENT_LEGACY_PAYMENT_IDS`` on both applications
+   for outstanding legacy payments that must retain access; remove them after
+   settlement. A UUID on this list grants bearer access on the website. For a
+   website-only billing, confirm deletion in Hosted before replaying the last
+   snapshot as terminated, unpaid and without administrators.
+
+#. Deploy website owner checks while checkout is paused. Enable
+   ``PAYMENT_SNAPSHOT_ENABLED`` on Hosted web, worker and beat processes. Run
+   ``weblate sync_hosted_billings`` and wait for queued snapshots, including
+   terminated billings and deletions. Export and transfer a fresh inventory,
+   then run this check on the website:
+
+   .. code-block:: sh
+
+      python manage.py hosted_cutover verify --hosted-inventory hosted-inventory.json
+
+   Verification checks customer associations, acknowledgement timestamps,
+   ownership and deletion state, outstanding payments and legacy exceptions.
+   It requires an inventory generated within the last 15 minutes. A pending
+   first sign-in is informational; a known identity missing its grant needs
+   attention. Rerun with fresh data after resolving findings and immediately
+   before restoring ``PAYMENT_CHECKOUT_PAUSED=False``.
+
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.
 Monitor worker errors and association conflict logs. When a linked billing reports
 ``payment_customer_conflict``,
