@@ -38,7 +38,7 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
         else:
             invalid.append(source)
 
-    history = billing.payment or {}
+    history = billing.payment
     if isinstance(history, dict):
         payments = history.get("all", [])
         if isinstance(payments, list):
@@ -254,6 +254,7 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
         if reference in row["references"]:
             messages.append(f"Billing {billing_id}: already recorded {pk}")
             continue
+        row["references"][reference] = ["billing.all"]
         if apply:
             billing.payment.setdefault("all", []).append(reference)
             Billing.objects.filter(pk=billing_id).update(payment=billing.payment)

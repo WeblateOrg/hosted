@@ -62,7 +62,8 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
 
    Recovery rechecks live evidence and appends verified references under a billing
    lock. Investigate unavailable or conflicting payments, paid billings without
-   evidence and incompatible customer origins with the website operator.
+   evidence and incompatible customer origins with the website operator. An
+   incompatible origin blocks checkout and recurrence for the affected billing.
 
 #. Set ``PAYMENT_CHECKOUT_PAUSED=True`` across Hosted web instances, drain requests
    already in flight, then repeat the inventory and audit. Leave ``PAYMENT_ENABLED``
@@ -71,9 +72,11 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
    for accepted payments to settle, and review outstanding website invoices.
    Configure the same reviewed ``PAYMENT_LEGACY_PAYMENT_IDS`` on both applications
    for outstanding legacy payments that must retain access; remove them after
-   settlement. A UUID on this list grants bearer access on the website. For a
+   settlement. Hosted checks the signed-in original payer on return. A listed
+   UUID grants bearer access to the payment on the website. For a
    website-only billing, confirm deletion in Hosted before replaying the last
-   snapshot as terminated, unpaid and without administrators.
+   snapshot as terminated, unpaid and without administrators. Use a strictly newer
+   snapshot timestamp and sign the replay as documented in HOSTED-SYNC.md.
 
 #. Deploy website owner checks while checkout is paused. Enable
    ``PAYMENT_SNAPSHOT_ENABLED`` on Hosted web, worker and beat processes. Run
@@ -89,7 +92,10 @@ and beat processes. Keep PAYMENT_SNAPSHOT_ENABLED false until cutover.
    ownership and deletion state, outstanding payments and legacy exceptions.
    It requires an inventory generated within the last 15 minutes. A pending
    first sign-in is informational; a known identity missing its grant needs
-   attention. Rerun with fresh data after resolving findings and immediately
+   attention. Settlement, recurrence and administrator changes can overtake
+   the export. Retry with a fresh inventory. If timestamps still differ,
+   synchronize the affected billing, wait for acknowledgement and export again.
+   Resolve persistent payer and ownership conflicts and unacknowledged deletions
    before restoring ``PAYMENT_CHECKOUT_PAUSED=False``.
 
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.

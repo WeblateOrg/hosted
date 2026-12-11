@@ -45,7 +45,9 @@ class Command(BaseCommand):
                     (item["billing"], UUID(item["payment"]), item["customer"])
                     for item in records
                 ]
-            except (OSError, KeyError, TypeError, AttributeError, ValueError) as exc:
+            except OSError as exc:
+                raise CommandError(f"Cannot read {reviewed}: {exc}") from exc
+            except (KeyError, TypeError, AttributeError, ValueError) as exc:
                 raise CommandError(
                     'Expected a JSON array of {"billing": ID, "payment": "UUID", "customer": ID} records.'
                 ) from exc
@@ -67,5 +69,5 @@ class Command(BaseCommand):
             self.stdout.write(f"Billing {row['id']}: {json.dumps(row, sort_keys=True)}")
         for payment in data["outstanding"]:
             self.stdout.write(
-                f"Outstanding {payment['state']} payment {payment['payment']} (billing {payment['billing']})"
+                f"Outstanding {payment['state']} payment {payment['payment']} (billing {payment['billing']}, customer {payment['customer']}, legacy candidate: {payment['legacy_candidate']})"
             )
