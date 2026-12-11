@@ -50,6 +50,7 @@ from weblate.billing.tasks import notify_expired
 from weblate.lang.models import Language
 from weblate.trans.models import Project
 
+from wlhosted.integrations.cutover import billing_evidence, recover
 from wlhosted.integrations.forms import BillingForm, billing_customer
 from wlhosted.integrations.models import (
     BillingSyncState,
@@ -1125,11 +1126,18 @@ class PaymentTest(TestCase):
         self.assertEqual(data["outstanding"][0]["payment"], str(payment.pk))
         self.assertIsNone(data["outstanding"][0]["billing"])
         self.assertTrue(data["outstanding"][0]["legacy_candidate"])
+        text = StringIO()
+        call_command("hosted_cutover", "inventory", stdout=text)
+        self.assertIn(
+            f"customer {payment.customer_id}, legacy candidate: True", text.getvalue()
+        )
         bill.billinglog_set.create(
             event=BillingEvent.PAYMENT, summary=f"Billing paid via {payment.pk}"
         )
         with TemporaryDirectory() as directory:
             reviewed = Path(directory) / "reviewed.json"
+            with self.assertRaisesMessage(CommandError, f"Cannot read {reviewed}"):
+                call_command("hosted_cutover", "recover", "--reviewed", str(reviewed))
             reviewed.write_text(
                 json.dumps(
                     [
@@ -1149,6 +1157,10 @@ class PaymentTest(TestCase):
             call_command(*args, stdout=output)
             bill.refresh_from_db()
             self.assertNotIn(str(payment.pk), bill.payment.get("all", []))
+            pairs = [(bill.pk, payment.pk, payment.customer_id)] * 2
+            for apply in (False, True):
+                result = recover(pairs, apply=apply)
+                self.assertIn("already recorded", result[1])
             call_command(*args, "--apply", stdout=output)
             call_command(*args, "--apply", stdout=output)
             bill.refresh_from_db()
@@ -1157,6 +1169,16 @@ class PaymentTest(TestCase):
             payment.save(update_fields=["extra"])
             with self.assertRaises(CommandError):
                 call_command(*args, "--apply")
+
+    def test_cutover_malformed_history(self) -> None:
+        bill = self.create_trial()
+        malformed: tuple[object, ...] = (None, False, [], "")
+        for value in malformed:
+            with self.subTest(value=value):
+                bill.payment = value
+                self.assertIn(
+                    "billing.payment", billing_evidence(bill)["invalid_sources"]
+                )
 
     def test_error_handling(self) -> None:
         response = self.client.post(reverse("create-billing"))
