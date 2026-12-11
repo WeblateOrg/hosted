@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import cast
+from typing import TYPE_CHECKING, Any, cast
 
 from django import forms
 from django.conf import settings
@@ -47,10 +47,13 @@ from wlhosted.integrations.snapshots import SnapshotError, capture, deliver
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, date_format, get_period_delta
 
+if TYPE_CHECKING:
+    from weblate.auth.models import User
+
 LOGGER = logging.getLogger(__name__)
 
 
-def billing_customer(billing_id):
+def billing_customer(billing_id: int) -> Customer:
     customer_id = (
         BillingSyncState.objects.filter(pk=billing_id)
         .values_list("customer_id", flat=True)
@@ -93,7 +96,7 @@ class ChooseBillingForm(forms.Form):
         queryset=Plan.objects.public(), widget=forms.HiddenInput, required=False
     )
 
-    def __init__(self, user, *args, **kwargs) -> None:
+    def __init__(self, user: User, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401 - forwarded Django form arguments
         super().__init__(*args, **kwargs)
         cast(
             "forms.ModelChoiceField", self.fields["billing"]
@@ -109,7 +112,7 @@ class BillingForm(ChooseBillingForm):
     )
     extra_domain = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
-    def __init__(self, user, *args, **kwargs) -> None:
+    def __init__(self, user: User, *args: Any, **kwargs: Any) -> None:  # noqa: ANN401 - forwarded Django form arguments
         super().__init__(user, *args, **kwargs)
         cast(
             "forms.ModelChoiceField", self.fields["plan"]
@@ -125,7 +128,7 @@ class BillingForm(ChooseBillingForm):
         if not plan.price and period == "m":
             raise ValidationError("Plan does not support monthly billing!")
 
-    def resolve_customer(self, user):
+    def resolve_customer(self, user: User) -> tuple[Billing, Customer]:
         billing = self.cleaned_data["billing"]
         plan = self.cleaned_data["plan"]
         if billing is None:
@@ -151,18 +154,22 @@ class BillingForm(ChooseBillingForm):
             raise ValidationError(_("You cannot manage this billing."))
         return billing, customer
 
-    def create_payment(self, user):
+    def create_payment(self, user: User) -> Payment:
         if settings.PAYMENT_SNAPSHOT_ENABLED:
             billing, customer = self.resolve_customer(user)
         with transaction.atomic(using="payments_db"):
             if not settings.PAYMENT_SNAPSHOT_ENABLED:
                 billing = self.cleaned_data["billing"]
                 customer = Customer.objects.get_or_create(
-                    origin=get_origin(), user_id=user.id, defaults={"email": user.email}
+                    origin=get_origin(),
+                    user_id=user.id,
+                    defaults={"email": user.email or ""},
                 )[0]
             return self.initiate_payment(user, billing, customer)
 
-    def initiate_payment(self, user, billing, customer):
+    def initiate_payment(
+        self, user: User, billing: Billing | None, customer: Customer
+    ) -> Payment:
         plan = self.cleaned_data["plan"]
         period = self.cleaned_data["period"]
         extra = {

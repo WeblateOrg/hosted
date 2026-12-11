@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx2
 from django.conf import settings
@@ -35,7 +35,7 @@ class RetrySnapshot(SnapshotError):
     """Delivery can be retried without capturing a new snapshot."""
 
 
-def next_timestamp(state):
+def next_timestamp(state: BillingSyncState) -> datetime:
     now = timezone.now()
     for previous in (state.snapshot_at, state.acknowledged_at):
         if previous:
@@ -43,7 +43,7 @@ def next_timestamp(state):
     return now
 
 
-def capture(billing_id, *, deleted=False):
+def capture(billing_id: int, *, deleted: bool = False) -> BillingSyncState | None:
     # A concurrent writer can invalidate a repeatable-read transaction, or
     # win the first insert before its row is visible to this transaction.
     attempts = 0
@@ -58,7 +58,7 @@ def capture(billing_id, *, deleted=False):
                 raise RetrySnapshot("Concurrent Hosted snapshot capture") from exc
 
 
-def capture_once(billing_id, *, deleted=False):
+def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState | None:
     outermost = not connection.in_atomic_block
     with transaction.atomic():
         if outermost and connection.vendor == "postgresql":
@@ -132,7 +132,7 @@ def capture_once(billing_id, *, deleted=False):
         return state
 
 
-def post_snapshot(payload):
+def post_snapshot(payload: dict[str, object]) -> tuple[int, dict[str, object]]:
     if not settings.PAYMENT_SECRET:
         raise SnapshotError("Missing PAYMENT_SECRET")
     try:
@@ -161,7 +161,7 @@ def post_snapshot(payload):
     return response.status_code, body
 
 
-def deliver(state):
+def deliver(state: BillingSyncState) -> int:
     payload = state.payload
     status, body = post_snapshot(payload)
     if status == 409:
@@ -170,17 +170,19 @@ def deliver(state):
             raise RetrySnapshot("Historical payment unavailable")
         # This conflict is specific to an already linked service, including
         # first registrations whose success acknowledgement was lost.
+        conflict_customer = body.get("customer_id")
         if (
             body.get("error") == "payment_customer_conflict"
             and body.get("billing") == state.pk
-            and type(body.get("customer_id")) is int
-            and body["customer_id"] > 0
+            and type(conflict_customer) is int
+            and conflict_customer > 0
         ):
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
     try:
-        timestamp = parse_datetime(body["snapshot_at"])
+        value = body["snapshot_at"]
+        timestamp = parse_datetime(value) if isinstance(value, str) else None
         customer = body["customer_id"]
         service = body["service_id"]
     except (TypeError, ValueError, KeyError) as exc:
@@ -188,6 +190,7 @@ def deliver(state):
     if (
         not timestamp
         or timezone.is_naive(timestamp)
+        or state.snapshot_at is None
         or timestamp < state.snapshot_at
         or type(customer) is not int
         or customer <= 0
@@ -203,10 +206,12 @@ def deliver(state):
             current.acknowledged_at = timestamp
             current.customer_id = customer
             current.save(update_fields=["acknowledged_at", "customer_id"])
+        if current.customer_id is None:
+            raise SnapshotError("Missing acknowledged customer")
         return current.customer_id
 
 
-def queue_snapshot(billing_id, using=None):
+def queue_snapshot(billing_id: int | None, using: str | None = None) -> None:
     from wlhosted.integrations.tasks import sync_hosted_billing  # noqa: PLC0415
 
     if settings.PAYMENT_SNAPSHOT_ENABLED and billing_id:

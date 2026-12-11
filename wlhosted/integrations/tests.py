@@ -17,13 +17,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
+from __future__ import annotations
+
 import hashlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
 from time import sleep
-from unittest.mock import call, patch
+from typing import TYPE_CHECKING
+from unittest.mock import Mock, call, patch
 
 import httpx2
 from dateutil.relativedelta import relativedelta
@@ -79,6 +82,9 @@ from wlhosted.integrations.views import (
 from wlhosted.payments.backends import get_backend
 from wlhosted.payments.models import Customer, Payment
 
+if TYPE_CHECKING:
+    from datetime import datetime
+
 TESTPASSWORD = make_password("testpassword")
 TEST_PAYMENT_SECRET = "secret"  # noqa: S105
 
@@ -90,6 +96,19 @@ def create_test_user() -> User:
         password=TESTPASSWORD,
         full_name="Weblate Test",
     )
+
+
+def capture_existing(billing_id: int) -> BillingSyncState:
+    state = capture(billing_id)
+    if state is None:
+        raise AssertionError("Expected persisted billing snapshot")
+    return state
+
+
+def captured_at(state: BillingSyncState) -> datetime:
+    if state.snapshot_at is None:
+        raise AssertionError("Missing capture timestamp")
+    return state.snapshot_at
 
 
 class PaymentTest(TestCase):
@@ -137,7 +156,7 @@ class PaymentTest(TestCase):
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
     )
     @patch("wlhosted.integrations.snapshots.fetch_url")
-    def test_snapshot_history_revocation_and_ordering(self, fetch):
+    def test_snapshot_history_revocation_and_ordering(self, fetch: Mock) -> None:
         bill = self.create_trial()
         first, second = str(uuid.uuid4()), str(uuid.uuid4())
         bill.payment = {"all": [first], "recurring": first}
@@ -149,7 +168,7 @@ class PaymentTest(TestCase):
             amount=10,
             payment={"pk": second},
         )
-        old = capture(bill.pk)
+        old = capture_existing(bill.pk)
         self.assertEqual(old.payload["payment_ids"], sorted([first, second]))
         self.assertEqual(old.payload["administrators"], [str(self.user.pk)])
         self.assertEqual(old.payload["workspace_id"], str(bill.workspace_id))
@@ -162,11 +181,11 @@ class PaymentTest(TestCase):
         with patch(
             "wlhosted.integrations.snapshots.timezone.now", return_value=old.snapshot_at
         ):
-            new = capture(bill.pk)
-        self.assertGreater(new.snapshot_at, old.snapshot_at)
+            new = capture_existing(bill.pk)
+        self.assertGreater(captured_at(new), captured_at(old))
         self.assertEqual(new.payload["administrators"], [])
 
-        def ack(snapshot, customer):
+        def ack(snapshot: BillingSyncState, customer: int) -> httpx2.Response:
             return httpx2.Response(
                 200,
                 json={
@@ -180,7 +199,7 @@ class PaymentTest(TestCase):
         self.assertEqual(deliver(new), 2)
         fetch.return_value = ack(old, 1)
         self.assertEqual(deliver(old), 2)
-        current = capture(bill.pk)
+        current = capture_existing(bill.pk)
         fetch.side_effect = [
             httpx2.Response(
                 409,
@@ -207,9 +226,9 @@ class PaymentTest(TestCase):
         billing_id = bill.pk
         bill.invoice_set.all().delete()
         bill.delete()
-        deleted = capture(billing_id)
+        deleted = capture_existing(billing_id)
         self.assertTrue(deleted.deleted)
-        self.assertGreater(deleted.snapshot_at, current.snapshot_at)
+        self.assertGreater(captured_at(deleted), captured_at(current))
         self.assertEqual(deleted.payload["state"], "terminated")
         self.assertEqual(deleted.payload["administrators"], [])
 
@@ -217,8 +236,8 @@ class PaymentTest(TestCase):
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
     )
     @patch("wlhosted.integrations.snapshots.fetch_url")
-    def test_first_registration_errors(self, fetch):
-        state = capture(self.create_trial().pk)
+    def test_first_registration_errors(self, fetch: Mock) -> None:
+        state = capture_existing(self.create_trial().pk)
         for error, exception in (
             ("payment_unavailable", RetrySnapshot),
             ("multiple_payers", SnapshotError),
@@ -239,7 +258,7 @@ class PaymentTest(TestCase):
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
     )
     @patch("wlhosted.integrations.snapshots.fetch_url")
-    def test_authoritative_checkout(self, fetch):
+    def test_authoritative_checkout(self, fetch: Mock) -> None:
         url = reverse("create-billing")
         params = {"plan": self.plan_a.pk, "period": "m"}
         fetch.return_value = httpx2.Response(503)
@@ -250,7 +269,9 @@ class PaymentTest(TestCase):
         self.assertFalse(Customer.objects.exists())
         customer = Customer.objects.create(origin=get_origin(), user_id=-1)
 
-        def acknowledge(method, url, *, data, **kwargs):
+        def acknowledge(
+            method: str, url: str, *, data: dict[str, str], **kwargs: object
+        ) -> httpx2.Response:
             payload = loads(
                 data["payload"], key=TEST_PAYMENT_SECRET, salt="weblate.hosted"
             )
@@ -298,7 +319,7 @@ class PaymentTest(TestCase):
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
     @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
-    def test_reconciliation_and_rollback(self, enqueue):
+    def test_reconciliation_and_rollback(self, enqueue: Mock) -> None:
         bill = self.create_trial()
         with self.captureOnCommitCallbacks(execute=True), transaction.atomic():
             bill.save()
@@ -316,18 +337,18 @@ class PaymentTest(TestCase):
         ):
             bill.save()
         enqueue.side_effect = None
-        old = capture(bill.pk)
+        old = capture_existing(bill.pk)
         pk = bill.pk
         with override_settings(PAYMENT_SNAPSHOT_ENABLED=False):
             bill.delete()
         enqueue.reset_mock()
         reconcile_hosted_billings()
         enqueue.assert_called_once_with(pk)
-        deleted = capture(pk)
+        deleted = capture_existing(pk)
         self.assertTrue(deleted.deleted)
-        self.assertGreater(deleted.snapshot_at, old.snapshot_at)
+        self.assertGreater(captured_at(deleted), captured_at(old))
         self.assertEqual(deleted.payload["administrators"], [])
-        self.assertEqual(capture(pk).snapshot_at, deleted.snapshot_at)
+        self.assertEqual(capture_existing(pk).snapshot_at, deleted.snapshot_at)
         deleted.acknowledged_at = deleted.snapshot_at
         deleted.save(update_fields=["acknowledged_at"])
         enqueue.reset_mock()
@@ -335,7 +356,7 @@ class PaymentTest(TestCase):
         enqueue.assert_not_called()
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
-    def test_crm_invoice_and_mismatched_customer(self):
+    def test_crm_invoice_and_mismatched_customer(self) -> None:
         bill = self.create_trial()
         customer = Customer.objects.create(origin=get_origin(), user_id=-1)
         other = Customer.objects.create(origin=get_origin(), user_id=self.user.pk)
@@ -364,7 +385,7 @@ class PaymentTest(TestCase):
         )
         self.assertIsNone(bill.billinglog_set.get(event=BillingEvent.PAYMENT).user)
 
-    def test_legacy_payment_cutover(self):
+    def test_legacy_payment_cutover(self) -> None:
         self.create_payment()
         payment = Payment.objects.get()
         payment.state = Payment.ACCEPTED
@@ -378,11 +399,11 @@ class PaymentTest(TestCase):
         self.assertEqual(Billing.objects.count(), 1)
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
-    def test_refresh_invalid_customer(self):
+    def test_refresh_invalid_customer(self) -> None:
         bill = self.create_trial()
         correct = Customer.objects.create(origin=get_origin(), user_id=-1)
         wrong = Customer.objects.create(origin="https://example.net", user_id=-1)
-        state = capture(bill.pk)
+        state = capture_existing(bill.pk)
         for cached_id in (correct.pk + wrong.pk + 1, wrong.pk):
             state.customer_id = cached_id
             state.save(update_fields=["customer_id"])
@@ -393,14 +414,14 @@ class PaymentTest(TestCase):
             refresh.assert_called_once()
 
     @patch.object(BillingForm, "initiate_payment", side_effect=ValueError("test"))
-    def test_legacy_checkout_rollback(self, _initiate):
+    def test_legacy_checkout_rollback(self, _initiate: Mock) -> None:
         with self.assertRaises(ValueError):
             self.create_payment()
         self.assertFalse(Customer.objects.exists())
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
     @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
-    def test_administrator_eligibility(self, enqueue):
+    def test_administrator_eligibility(self, enqueue: Mock) -> None:
         bill = self.create_trial()
         with self.captureOnCommitCallbacks(execute=True):
             self.user.save(update_fields=["last_login"])
@@ -417,13 +438,13 @@ class PaymentTest(TestCase):
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
     )
     @patch("wlhosted.integrations.snapshots.fetch_url")
-    def test_timeout_response(self, fetch):
+    def test_timeout_response(self, fetch: Mock) -> None:
         fetch.return_value = httpx2.Response(408)
         with self.assertRaises(RetrySnapshot):
-            deliver(capture(self.create_trial().pk))
+            deliver(capture_existing(self.create_trial().pk))
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
-    def test_unattributed_rejections(self):
+    def test_unattributed_rejections(self) -> None:
         bill = self.create_trial()
         customer = Customer.objects.create(origin=get_origin(), user_id=-1)
         for missing, deleted, association, level, reason in (
@@ -464,7 +485,7 @@ class PaymentTest(TestCase):
                 )
 
     @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
-    def test_checkout_matches_snapshot_owners(self):
+    def test_checkout_matches_snapshot_owners(self) -> None:
         bill = self.create_trial()
         membership = self.user.team_memberships.get(
             group__defining_workspace=bill.workspace
@@ -472,7 +493,7 @@ class PaymentTest(TestCase):
         role = Role.objects.create(name="Checkout permission test")
         membership.group.roles.set([role])
 
-        def check(expected):
+        def check(expected: bool) -> None:
             self.assertEqual(
                 checkout_billings(self.user).filter(pk=bill.pk).exists(), expected
             )
@@ -506,7 +527,7 @@ class PaymentTest(TestCase):
 
     @override_settings(PAYMENT_SECRET=TEST_PAYMENT_SECRET)
     @patch("wlhosted.integrations.tasks.notify_user_change.delay")
-    def test_partial_profile_save(self, notify):
+    def test_partial_profile_save(self, notify: Mock) -> None:
         profile = get_user_sync_profile(self.user)
         self.user.username = "unsaved"
         self.user.email = "persisted@example.org"
@@ -526,7 +547,7 @@ class PaymentTest(TestCase):
     )
     @patch("wlhosted.integrations.tasks.sync_hosted_billing.delay")
     @patch("wlhosted.integrations.tasks.reconcile_hosted_billings.delay")
-    def test_sync_command(self, full, single):
+    def test_sync_command(self, full: Mock, single: Mock) -> None:
         for overrides in ({"PAYMENT_SECRET": ""}, {"PAYMENT_SNAPSHOT_ENABLED": False}):
             with override_settings(**overrides), self.assertRaises(CommandError):
                 call_command("sync_hosted_billings")
@@ -1671,15 +1692,15 @@ class PaymentTest(TestCase):
 class ConcurrentSnapshotTest(TransactionTestCase):
     databases = "__all__"
 
-    def test_simultaneous_first_captures(self):
+    def test_simultaneous_first_captures(self) -> None:
         plan = Plan.objects.create(name="Concurrent", slug="concurrent")
         billing = Billing.objects.create(plan=plan)
         barrier = Barrier(2)
 
-        def worker():
+        def worker() -> datetime:
             try:
                 barrier.wait(timeout=10)
-                return capture(billing.pk).snapshot_at
+                return captured_at(capture_existing(billing.pk))
             finally:
                 connections.close_all()
 

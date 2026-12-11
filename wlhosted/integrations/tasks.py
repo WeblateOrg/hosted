@@ -17,8 +17,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
+from __future__ import annotations
+
 import logging
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from celery.schedules import crontab
 from django.conf import settings
@@ -40,6 +43,9 @@ from wlhosted.integrations.models import (
 from wlhosted.integrations.snapshots import RetrySnapshot, capture, deliver
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment, date_format, get_period_delta
+
+if TYPE_CHECKING:
+    from celery import Celery
 
 LOGGER = logging.getLogger(__name__)
 
@@ -183,7 +189,7 @@ def sync_customer_names() -> None:
 
 
 @app.on_after_finalize.connect
-def setup_periodic_tasks(sender, **kwargs) -> None:
+def setup_periodic_tasks(sender: Celery, **kwargs: object) -> None:
     sender.add_periodic_task(
         crontab(hour=3, minute=0),
         reconcile_hosted_billings.s(),
@@ -203,7 +209,7 @@ def setup_periodic_tasks(sender, **kwargs) -> None:
 @app.task(
     autoretry_for=(RetrySnapshot, OperationalError), retry_backoff=True, max_retries=8
 )
-def send_hosted_snapshot(billing_id):
+def send_hosted_snapshot(billing_id: int) -> None:
     if not settings.PAYMENT_SNAPSHOT_ENABLED:
         return
     state = BillingSyncState.objects.get(pk=billing_id)
@@ -216,13 +222,13 @@ def send_hosted_snapshot(billing_id):
 @app.task(
     autoretry_for=(OperationalError, RetrySnapshot), retry_backoff=True, max_retries=8
 )
-def sync_hosted_billing(billing_id):
+def sync_hosted_billing(billing_id: int) -> None:
     if settings.PAYMENT_SNAPSHOT_ENABLED and capture(billing_id):
         send_hosted_snapshot.delay(billing_id)
 
 
 @app.task
-def reconcile_hosted_billings():
+def reconcile_hosted_billings() -> None:
     if settings.PAYMENT_SNAPSHOT_ENABLED:
         for billing_id in Billing.objects.values_list("pk", flat=True).iterator():
             sync_hosted_billing.delay(billing_id)
