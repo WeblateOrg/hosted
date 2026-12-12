@@ -21,7 +21,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-05 00:21-0600\n"
+"POT-Creation-Date: 2026-12-11 22:03-0600\n"
 "PO-Revision-Date: 2026-05-30 00:36+0000\n"
 "Last-Translator: Automatic translation add-on <noreply-addon-"
 "autotranslate@weblate.org>\n"
@@ -35,25 +35,41 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:43
+#: wlhosted/integrations/forms.py:79
 msgid "E-mail"
 msgstr "Електронна пошта"
 
-#: wlhosted/integrations/forms.py:45
+#: wlhosted/integrations/forms.py:81
 msgid "Full name"
 msgstr "Повне ім’я"
 
-#: wlhosted/integrations/forms.py:54
+#: wlhosted/integrations/forms.py:90
 msgid "Billing"
 msgstr "Оплата"
 
-#: wlhosted/integrations/forms.py:55
+#: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
 msgstr "Виберіть тарифний план для оновлення"
 
-#: wlhosted/integrations/forms.py:56
+#: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
 msgstr "Створити новий тарифний план"
+
+#: wlhosted/integrations/forms.py:150
+msgid ""
+"Could not confirm the billing customer. Please retry this billing later."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:154
+msgid "You cannot manage this billing."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:159
+#: wlhosted/integrations/templates/hosted/create.html:15
+#, fuzzy
+#| msgid "Payments are temporarily inactive."
+msgid "New Hosted payments are temporarily paused."
+msgstr "Платежі тимчасово недійсні."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -75,76 +91,76 @@ msgstr "Управління комерційними послугами Weblate
 msgid "Create billing plan"
 msgstr "Створити тарифний план"
 
-#: wlhosted/integrations/templates/hosted/create.html:17
+#: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
 msgstr "Новий тарифний план"
 
-#: wlhosted/integrations/templates/hosted/create.html:19
+#: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr ""
 "Будь ласка, виберіть план хостингу, який підходить для розміру вашого "
 "проєкту."
 
-#: wlhosted/integrations/templates/hosted/create.html:24
+#: wlhosted/integrations/templates/hosted/create.html:28
 msgid "Current billing status"
 msgstr "Поточний стан передплати"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small for your project."
 msgstr "Надто малий для вашого проєкту."
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small"
 msgstr "Замалий"
 
-#: wlhosted/integrations/templates/hosted/create.html:48
+#: wlhosted/integrations/templates/hosted/create.html:52
 msgid "Selected plan"
 msgstr "Вибраний план"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:54
 msgid "Current plan"
 msgstr "Поточний план"
 
-#: wlhosted/integrations/templates/hosted/create.html:56
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
 msgstr "Обмеження розміщених рядків"
 
-#: wlhosted/integrations/templates/hosted/create.html:61
-#: wlhosted/integrations/templates/hosted/create.html:71
-#: wlhosted/integrations/templates/hosted/create.html:81
-#: wlhosted/integrations/templates/hosted/create.html:91
+#: wlhosted/integrations/templates/hosted/create.html:65
+#: wlhosted/integrations/templates/hosted/create.html:75
+#: wlhosted/integrations/templates/hosted/create.html:85
+#: wlhosted/integrations/templates/hosted/create.html:95
 msgid "Unlimited"
 msgstr "Необмежено"
 
-#: wlhosted/integrations/templates/hosted/create.html:66
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
 msgstr "Обмеження початкових рядків"
 
-#: wlhosted/integrations/templates/hosted/create.html:76
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
 msgstr "Число мов"
 
-#: wlhosted/integrations/templates/hosted/create.html:86
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
 msgstr "Обмеження проєкту"
 
-#: wlhosted/integrations/templates/hosted/create.html:109
+#: wlhosted/integrations/templates/hosted/create.html:113
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s EUR / місяць"
 
-#: wlhosted/integrations/templates/hosted/create.html:111
-#: wlhosted/integrations/templates/hosted/create.html:122
+#: wlhosted/integrations/templates/hosted/create.html:115
+#: wlhosted/integrations/templates/hosted/create.html:126
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s євро разом з ПДВ"
 
-#: wlhosted/integrations/templates/hosted/create.html:120
+#: wlhosted/integrations/templates/hosted/create.html:124
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s EUR / рік"
 
-#: wlhosted/integrations/templates/hosted/create.html:133
+#: wlhosted/integrations/templates/hosted/create.html:137
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -154,11 +170,11 @@ msgstr ""
 "рядок — текстова одиниця, що використовується у перекладі. Ним може бути "
 "слово, речення або абзац."
 
-#: wlhosted/integrations/templates/hosted/create.html:136
+#: wlhosted/integrations/templates/hosted/create.html:140
 msgid "All listed prices exclude VAT."
 msgstr "Усі ціни без ПДВ."
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:141
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
@@ -166,7 +182,7 @@ msgstr ""
 "Кінцевим споживачам ЄС та чеським компаніям стягується додаткова плата 21%% "
 "ПДВ."
 
-#: wlhosted/integrations/templates/hosted/create.html:138
+#: wlhosted/integrations/templates/hosted/create.html:142
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr ""
@@ -188,15 +204,15 @@ msgstr "Перевірте стан платежів"
 msgid "Your billing plan was paid"
 msgstr "Рахунок за вашим тарифним планом сплачено"
 
-#: wlhosted/integrations/views.py:264
+#: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
 msgstr "Відповідний платіж не знайдений."
 
-#: wlhosted/integrations/views.py:272
+#: wlhosted/integrations/views.py:287
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Дякуємо вам за купівлю плану хостингу. Він вже діє."
 
-#: wlhosted/integrations/views.py:280
+#: wlhosted/integrations/views.py:295
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -204,15 +220,15 @@ msgstr ""
 "Дякуємо вам за купівлю плану хостингу. Платіж перебуває в опрацюванні у "
 "фоновому режимі."
 
-#: wlhosted/integrations/views.py:293
+#: wlhosted/integrations/views.py:308
 msgid "The payment was rejected: {}"
 msgstr "Платіж відхилили: {}"
 
-#: wlhosted/integrations/views.py:294
+#: wlhosted/integrations/views.py:309
 msgid "Unknown reason"
 msgstr "Невідома причина"
 
-#: wlhosted/integrations/views.py:310
+#: wlhosted/integrations/views.py:325
 msgid "Payments are temporarily inactive."
 msgstr "Платежі тимчасово недійсні."
 
@@ -224,94 +240,106 @@ msgstr "Банківський переказ IBAN"
 msgid "Payment card"
 msgstr "Платіжна картка"
 
-#: wlhosted/payments/models.py:86
+#: wlhosted/payments/models.py:81
+msgid "PDF + XML"
+msgstr ""
+
+#: wlhosted/payments/models.py:82
+msgid "PDF only"
+msgstr ""
+
+#: wlhosted/payments/models.py:83
+msgid "XML only"
+msgstr ""
+
+#: wlhosted/payments/models.py:92
 msgid "European VAT ID"
 msgstr "Європейський номер платника ПДВ"
 
-#: wlhosted/payments/models.py:88
+#: wlhosted/payments/models.py:94
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr ""
 "Заповніть номер платника ПДВ Євросоюзу, залиште порожнім, якщо не доречно."
 
-#: wlhosted/payments/models.py:102
+#: wlhosted/payments/models.py:108
 msgid "Tax registration"
 msgstr "Податкова реєстрація"
 
-#: wlhosted/payments/models.py:104
+#: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr ""
 "Заповніть податкову реєстрацію, якщо вона повинна бути вказана в рахунку."
 
-#: wlhosted/payments/models.py:110
+#: wlhosted/payments/models.py:116
 msgid "Company or individual name"
 msgstr "Назва компанії або фізичної особи"
 
-#: wlhosted/payments/models.py:115
+#: wlhosted/payments/models.py:121
 msgid "Address"
 msgstr "Адреса"
 
-#: wlhosted/payments/models.py:120
+#: wlhosted/payments/models.py:126
 msgid "Additional address information"
 msgstr "Додаткові дані про адресу"
 
-#: wlhosted/payments/models.py:126
+#: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "Поштовий код та місто"
 
-#: wlhosted/payments/models.py:131
+#: wlhosted/payments/models.py:137
 msgid "Postcode"
 msgstr "Поштовий код"
 
-#: wlhosted/payments/models.py:135
+#: wlhosted/payments/models.py:141
 msgid "Country"
 msgstr "Країна"
 
-#: wlhosted/payments/models.py:193
+#: wlhosted/payments/models.py:205
 msgid "The country has to match your VAT code"
 msgstr "Країна відповідає вашому коду ПДВ"
 
-#: wlhosted/payments/models.py:212
+#: wlhosted/payments/models.py:224
 msgid "Annual"
 msgstr "Щорічно"
 
-#: wlhosted/payments/models.py:213
+#: wlhosted/payments/models.py:225
 msgid "Biannual"
 msgstr "Дворічно"
 
-#: wlhosted/payments/models.py:214
+#: wlhosted/payments/models.py:226
 msgid "Quarterly"
 msgstr "Щоквартально"
 
-#: wlhosted/payments/models.py:215
+#: wlhosted/payments/models.py:227
 msgid "Monthly"
 msgstr "Щомісячно"
 
-#: wlhosted/payments/models.py:216
+#: wlhosted/payments/models.py:228
 msgid "One-time"
 msgstr "Одноразово"
 
-#: wlhosted/payments/models.py:255
+#: wlhosted/payments/models.py:267
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Нова сплата"
 
-#: wlhosted/payments/models.py:256
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Очікуємо на сплату"
 
-#: wlhosted/payments/models.py:257
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Сплату не прийнято"
 
-#: wlhosted/payments/models.py:258
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Сплату прийнято"
 
-#: wlhosted/payments/models.py:259
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Сплату оброблено"

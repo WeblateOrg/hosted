@@ -18,7 +18,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-05 00:21-0600\n"
+"POT-Creation-Date: 2026-12-11 22:03-0600\n"
 "PO-Revision-Date: 2026-11-12 13:51+0000\n"
 "Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
@@ -30,25 +30,41 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 2026.11.2.dev0\n"
 
-#: wlhosted/integrations/forms.py:43
+#: wlhosted/integrations/forms.py:79
 msgid "E-mail"
 msgstr "電子郵件"
 
-#: wlhosted/integrations/forms.py:45
+#: wlhosted/integrations/forms.py:81
 msgid "Full name"
 msgstr "全名"
 
-#: wlhosted/integrations/forms.py:54
+#: wlhosted/integrations/forms.py:90
 msgid "Billing"
 msgstr "帳務"
 
-#: wlhosted/integrations/forms.py:55
+#: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
 msgstr "選擇您想要更新的付費方案"
 
-#: wlhosted/integrations/forms.py:56
+#: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
 msgstr "建立新的付費方案"
+
+#: wlhosted/integrations/forms.py:150
+msgid ""
+"Could not confirm the billing customer. Please retry this billing later."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:154
+msgid "You cannot manage this billing."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:159
+#: wlhosted/integrations/templates/hosted/create.html:15
+#, fuzzy
+#| msgid "Payments are temporarily inactive."
+msgid "New Hosted payments are temporarily paused."
+msgstr "支付暫時無法使用。"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -70,74 +86,74 @@ msgstr "Weblate 商業服務管理"
 msgid "Create billing plan"
 msgstr "建立付費方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:17
+#: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
 msgstr "新的付費方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:19
+#: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "請選擇適合您專案規模的託管方案。"
 
-#: wlhosted/integrations/templates/hosted/create.html:24
+#: wlhosted/integrations/templates/hosted/create.html:28
 msgid "Current billing status"
 msgstr "目前的付費狀態"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small for your project."
 msgstr "對您的專案而言太小。"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small"
 msgstr "太小"
 
-#: wlhosted/integrations/templates/hosted/create.html:48
+#: wlhosted/integrations/templates/hosted/create.html:52
 msgid "Selected plan"
 msgstr "所選方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:54
 msgid "Current plan"
 msgstr "目前方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:56
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
 msgstr "託管字串數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:61
-#: wlhosted/integrations/templates/hosted/create.html:71
-#: wlhosted/integrations/templates/hosted/create.html:81
-#: wlhosted/integrations/templates/hosted/create.html:91
+#: wlhosted/integrations/templates/hosted/create.html:65
+#: wlhosted/integrations/templates/hosted/create.html:75
+#: wlhosted/integrations/templates/hosted/create.html:85
+#: wlhosted/integrations/templates/hosted/create.html:95
 msgid "Unlimited"
 msgstr "無限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:66
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
 msgstr "來源字串數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:76
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
 msgstr "語言數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:86
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
 msgstr "專案數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:109
+#: wlhosted/integrations/templates/hosted/create.html:113
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s 歐元 / 月"
 
-#: wlhosted/integrations/templates/hosted/create.html:111
-#: wlhosted/integrations/templates/hosted/create.html:122
+#: wlhosted/integrations/templates/hosted/create.html:115
+#: wlhosted/integrations/templates/hosted/create.html:126
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s 歐元含營業稅"
 
-#: wlhosted/integrations/templates/hosted/create.html:120
+#: wlhosted/integrations/templates/hosted/create.html:124
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s 歐元 / 年"
 
-#: wlhosted/integrations/templates/hosted/create.html:133
+#: wlhosted/integrations/templates/hosted/create.html:137
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -146,17 +162,17 @@ msgstr ""
 "價格根據來源字串數以及目標語言數計算。來源字串是指定義在翻譯格式中的文字單"
 "位，可以是一個單字、一個句子，或是一個段落。"
 
-#: wlhosted/integrations/templates/hosted/create.html:136
+#: wlhosted/integrations/templates/hosted/create.html:140
 msgid "All listed prices exclude VAT."
 msgstr "所有列出的價格均未含 VAT。"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:141
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr "歐盟終端使用者及捷克公司須另付 21%% VAT。"
 
-#: wlhosted/integrations/templates/hosted/create.html:138
+#: wlhosted/integrations/templates/hosted/create.html:142
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "對歐盟境內企業開立的發票適用逆向課稅。"
@@ -177,29 +193,29 @@ msgstr "檢查您的帳單狀態"
 msgid "Your billing plan was paid"
 msgstr "您的帳單方案已經付款"
 
-#: wlhosted/integrations/views.py:264
+#: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
 msgstr "找不到符合的支付。"
 
-#: wlhosted/integrations/views.py:272
+#: wlhosted/integrations/views.py:287
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "感謝您購買託管方案，現在已啟用。"
 
-#: wlhosted/integrations/views.py:280
+#: wlhosted/integrations/views.py:295
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr "感謝您購買託管方案，正在等待支付作業，過程將於背景處理。"
 
-#: wlhosted/integrations/views.py:293
+#: wlhosted/integrations/views.py:308
 msgid "The payment was rejected: {}"
 msgstr "付款遭拒：{}"
 
-#: wlhosted/integrations/views.py:294
+#: wlhosted/integrations/views.py:309
 msgid "Unknown reason"
 msgstr "不明原因"
 
-#: wlhosted/integrations/views.py:310
+#: wlhosted/integrations/views.py:325
 msgid "Payments are temporarily inactive."
 msgstr "支付暫時無法使用。"
 
@@ -211,92 +227,104 @@ msgstr "IBAN 銀行電匯"
 msgid "Payment card"
 msgstr "付款卡片"
 
-#: wlhosted/payments/models.py:86
+#: wlhosted/payments/models.py:81
+msgid "PDF + XML"
+msgstr ""
+
+#: wlhosted/payments/models.py:82
+msgid "PDF only"
+msgstr ""
+
+#: wlhosted/payments/models.py:83
+msgid "XML only"
+msgstr ""
+
+#: wlhosted/payments/models.py:92
 msgid "European VAT ID"
 msgstr "歐盟 VAT ID"
 
-#: wlhosted/payments/models.py:88
+#: wlhosted/payments/models.py:94
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr "請填入歐盟 VAT ID，如果不適用請留空。"
 
-#: wlhosted/payments/models.py:102
+#: wlhosted/payments/models.py:108
 msgid "Tax registration"
 msgstr "稅務註冊"
 
-#: wlhosted/payments/models.py:104
+#: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr "如果稅務註冊資訊應顯示於發票上，請填入您的相關資訊。"
 
-#: wlhosted/payments/models.py:110
+#: wlhosted/payments/models.py:116
 msgid "Company or individual name"
 msgstr "公司或個體名稱"
 
-#: wlhosted/payments/models.py:115
+#: wlhosted/payments/models.py:121
 msgid "Address"
 msgstr "地址"
 
-#: wlhosted/payments/models.py:120
+#: wlhosted/payments/models.py:126
 msgid "Additional address information"
 msgstr "額外地址資訊"
 
-#: wlhosted/payments/models.py:126
+#: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "郵遞區號與城市"
 
-#: wlhosted/payments/models.py:131
+#: wlhosted/payments/models.py:137
 msgid "Postcode"
 msgstr "郵遞區號"
 
-#: wlhosted/payments/models.py:135
+#: wlhosted/payments/models.py:141
 msgid "Country"
 msgstr "國家"
 
-#: wlhosted/payments/models.py:193
+#: wlhosted/payments/models.py:205
 msgid "The country has to match your VAT code"
 msgstr "國家必須與您的 VAT 代碼相符"
 
-#: wlhosted/payments/models.py:212
+#: wlhosted/payments/models.py:224
 msgid "Annual"
 msgstr "每年"
 
-#: wlhosted/payments/models.py:213
+#: wlhosted/payments/models.py:225
 msgid "Biannual"
 msgstr "每半年"
 
-#: wlhosted/payments/models.py:214
+#: wlhosted/payments/models.py:226
 msgid "Quarterly"
 msgstr "每季"
 
-#: wlhosted/payments/models.py:215
+#: wlhosted/payments/models.py:227
 msgid "Monthly"
 msgstr "每月"
 
-#: wlhosted/payments/models.py:216
+#: wlhosted/payments/models.py:228
 msgid "One-time"
 msgstr "單次"
 
-#: wlhosted/payments/models.py:255
+#: wlhosted/payments/models.py:267
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "新付款"
 
-#: wlhosted/payments/models.py:256
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "等候付款"
 
-#: wlhosted/payments/models.py:257
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "付款已拒絕"
 
-#: wlhosted/payments/models.py:258
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "付款已接受"
 
-#: wlhosted/payments/models.py:259
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "付款已處理"

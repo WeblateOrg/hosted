@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Weblate / Hosted\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-05 00:21-0600\n"
+"POT-Creation-Date: 2026-12-11 22:03-0600\n"
 "PO-Revision-Date: 2026-07-15 13:01+0000\n"
 "Last-Translator: BoneNI <bounkirdni@gmail.com>\n"
 "Language-Team: Lao <https://hosted.weblate.org/projects/weblate/hosted/lo/>\n"
@@ -17,25 +17,41 @@ msgstr ""
 "X-Generator: Weblate 2026.8.dev0\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: wlhosted/integrations/forms.py:43
+#: wlhosted/integrations/forms.py:79
 msgid "E-mail"
 msgstr "ອີເມວ"
 
-#: wlhosted/integrations/forms.py:45
+#: wlhosted/integrations/forms.py:81
 msgid "Full name"
 msgstr "ຊື່ເຕັມ"
 
-#: wlhosted/integrations/forms.py:54
+#: wlhosted/integrations/forms.py:90
 msgid "Billing"
 msgstr "ການຮຽກເກັບເງິນ"
 
-#: wlhosted/integrations/forms.py:55
+#: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
 msgstr "ເລືອກແຜນການເກັບເງິນທີ່ທ່ານຕ້ອງການອັບເດດ"
 
-#: wlhosted/integrations/forms.py:56
+#: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
 msgstr "ສ້າງແຜນການເກັບເງິນໃໝ່"
+
+#: wlhosted/integrations/forms.py:150
+msgid ""
+"Could not confirm the billing customer. Please retry this billing later."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:154
+msgid "You cannot manage this billing."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:159
+#: wlhosted/integrations/templates/hosted/create.html:15
+#, fuzzy
+#| msgid "Payments are temporarily inactive."
+msgid "New Hosted payments are temporarily paused."
+msgstr "ການຊຳລະເງິນຖືກປິດໃຊ້ງານຊົ່ວຄາວ."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -57,74 +73,74 @@ msgstr "ການຈັດການບໍລິການທາງການຄ້
 msgid "Create billing plan"
 msgstr "ສ້າງແຜນການເກັບເງິນ"
 
-#: wlhosted/integrations/templates/hosted/create.html:17
+#: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
 msgstr "ແຜນການເກັບເງິນໃໝ່"
 
-#: wlhosted/integrations/templates/hosted/create.html:19
+#: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "ກະລຸນາເລືອກແຜນການໂຮສຕິງທີ່ເໝາະສົມກັບຂະໜາດໂຄງການຂອງທ່ານ."
 
-#: wlhosted/integrations/templates/hosted/create.html:24
+#: wlhosted/integrations/templates/hosted/create.html:28
 msgid "Current billing status"
 msgstr "ສະຖານະການເກັບເງິນປັດຈຸບັນ"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small for your project."
 msgstr "ນ້ອຍເກີນໄປສຳລັບໂຄງການຂອງທ່ານ."
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small"
 msgstr "ນ້ອຍເກີນໄປ"
 
-#: wlhosted/integrations/templates/hosted/create.html:48
+#: wlhosted/integrations/templates/hosted/create.html:52
 msgid "Selected plan"
 msgstr "ແຜນທີ່ເລືອກ"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:54
 msgid "Current plan"
 msgstr "ແພັກເກດປັດຈຸບັນ"
 
-#: wlhosted/integrations/templates/hosted/create.html:56
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
 msgstr "ຂໍ້ຈຳກັດຈຳນວນຂໍ້ຄວາມທີ່ຝາກ"
 
-#: wlhosted/integrations/templates/hosted/create.html:61
-#: wlhosted/integrations/templates/hosted/create.html:71
-#: wlhosted/integrations/templates/hosted/create.html:81
-#: wlhosted/integrations/templates/hosted/create.html:91
+#: wlhosted/integrations/templates/hosted/create.html:65
+#: wlhosted/integrations/templates/hosted/create.html:75
+#: wlhosted/integrations/templates/hosted/create.html:85
+#: wlhosted/integrations/templates/hosted/create.html:95
 msgid "Unlimited"
 msgstr "ບໍ່ຈຳກັດ"
 
-#: wlhosted/integrations/templates/hosted/create.html:66
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
 msgstr "ຂີດຈຳກັດຂໍ້ຄວາມຕົ້ນສະບັບ"
 
-#: wlhosted/integrations/templates/hosted/create.html:76
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
 msgstr "ຂໍ້ຈຳກັດພາສາ"
 
-#: wlhosted/integrations/templates/hosted/create.html:86
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
 msgstr "ຂໍ້ຈຳກັດໂຄງການ"
 
-#: wlhosted/integrations/templates/hosted/create.html:109
+#: wlhosted/integrations/templates/hosted/create.html:113
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s ເອີໂຣ / ເດືອນ"
 
-#: wlhosted/integrations/templates/hosted/create.html:111
-#: wlhosted/integrations/templates/hosted/create.html:122
+#: wlhosted/integrations/templates/hosted/create.html:115
+#: wlhosted/integrations/templates/hosted/create.html:126
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s ເອີໂຣ ລວມພາສີມູນຄ່າເພີ່ມແລ້ວ"
 
-#: wlhosted/integrations/templates/hosted/create.html:120
+#: wlhosted/integrations/templates/hosted/create.html:124
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s ເອີໂຣ / ປີ"
 
-#: wlhosted/integrations/templates/hosted/create.html:133
+#: wlhosted/integrations/templates/hosted/create.html:137
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -133,17 +149,17 @@ msgstr ""
 "ລາຄາແມ່ນຄິດໄລ່ຕາມຈຳນວນຂໍ້ຄວາມຕົ້ນສະບັບ ແລະ ພາສາປາຍທາງ. "
 "ຂໍ້ຄວາມຕົ້ນສະບັບແມ່ນຫົວໜ່ວຍຂໍ້ຄວາມທີ່ກຳນົດໄວ້ໃນຮູບແບບການແປ, ມັນອາດຈະເປັນຄຳສັບ, ປະໂຫຍກ ຫຼື ວັກ."
 
-#: wlhosted/integrations/templates/hosted/create.html:136
+#: wlhosted/integrations/templates/hosted/create.html:140
 msgid "All listed prices exclude VAT."
 msgstr "ລາຄາທີ່ລະບຸທັງໝົດຍັງບໍ່ລວມພາສີມູນຄ່າເພີ່ມ."
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:141
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr "ຜູ້ໃຊ້ສຸດທ້າຍໃນ EU ແລະ ບໍລິສັດໃນເຊັກຈະຖືກເກັບພາສີມູນຄ່າເພີ່ມເພີ່ມເຕີມ 21%%."
 
-#: wlhosted/integrations/templates/hosted/create.html:138
+#: wlhosted/integrations/templates/hosted/create.html:142
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "ການເກັບພາສີແບບ reverse charge ໃຊ້ກັບໃບກຳກັບພາສີທີ່ອອກໃຫ້ທຸລະກິດພາຍໃນ EU."
@@ -164,30 +180,30 @@ msgstr "ກວດສອບສະຖານະການຊຳລະເງິນຂ
 msgid "Your billing plan was paid"
 msgstr "ແຜນການເກັບເງິນຂອງທ່ານໄດ້ຊຳລະແລ້ວ"
 
-#: wlhosted/integrations/views.py:264
+#: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
 msgstr "ບໍ່ພົບການຊຳລະເງິນທີ່ກົງກັນ."
 
-#: wlhosted/integrations/views.py:272
+#: wlhosted/integrations/views.py:287
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "ຂອບໃຈທີ່ຊື້ແຜນການໂຮສຕິງ, ມັນເປີດໃຊ້ງານແລ້ວໃນຕອນນີ້."
 
-#: wlhosted/integrations/views.py:280
+#: wlhosted/integrations/views.py:295
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr ""
 "ຂອບໃຈທີ່ຊື້ແຜນການໂຮສຕິງ, ການຊຳລະເງິນກຳລັງລໍຖ້າການດຳເນີນການ ແລະ ຈະຖືກປະມວນຜົນໃນພື້ນຫຼັງ."
 
-#: wlhosted/integrations/views.py:293
+#: wlhosted/integrations/views.py:308
 msgid "The payment was rejected: {}"
 msgstr "ການຊຳລະເງິນຖືກປະຕິເສດ: {}"
 
-#: wlhosted/integrations/views.py:294
+#: wlhosted/integrations/views.py:309
 msgid "Unknown reason"
 msgstr "ເຫດຜົນທີ່ບໍ່ຮູ້ຈັກ"
 
-#: wlhosted/integrations/views.py:310
+#: wlhosted/integrations/views.py:325
 msgid "Payments are temporarily inactive."
 msgstr "ການຊຳລະເງິນຖືກປິດໃຊ້ງານຊົ່ວຄາວ."
 
@@ -199,92 +215,104 @@ msgstr "ການໂອນເງິນຜ່ານທະນາຄານ IBAN"
 msgid "Payment card"
 msgstr "ບັດຊຳລະເງິນ"
 
-#: wlhosted/payments/models.py:86
+#: wlhosted/payments/models.py:81
+msgid "PDF + XML"
+msgstr ""
+
+#: wlhosted/payments/models.py:82
+msgid "PDF only"
+msgstr ""
+
+#: wlhosted/payments/models.py:83
+msgid "XML only"
+msgstr ""
+
+#: wlhosted/payments/models.py:92
 msgid "European VAT ID"
 msgstr "VAT ID ຢູໂຣບ"
 
-#: wlhosted/payments/models.py:88
+#: wlhosted/payments/models.py:94
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr "ກະລຸນາໃສ່ VAT ID ຂອງສະຫະພາບເອີຣົບ, ປະໄວ້ຫວ່າງຖ້າບໍ່ກ່ຽວຂ້ອງ."
 
-#: wlhosted/payments/models.py:102
+#: wlhosted/payments/models.py:108
 msgid "Tax registration"
 msgstr "ການລົງທະບຽນພາສີ"
 
-#: wlhosted/payments/models.py:104
+#: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr "ກະລຸນາໃສ່ການລົງທະບຽນພາສີຂອງທ່ານຫາກຕ້ອງການໃຫ້ມັນປາກົດຢູ່ໃນໃບກຳກັບພາສີ."
 
-#: wlhosted/payments/models.py:110
+#: wlhosted/payments/models.py:116
 msgid "Company or individual name"
 msgstr "ຊື່ບໍລິສັດ ຫຼື ຊື່ບຸກຄົນ"
 
-#: wlhosted/payments/models.py:115
+#: wlhosted/payments/models.py:121
 msgid "Address"
 msgstr "ທີ່ຢູ່"
 
-#: wlhosted/payments/models.py:120
+#: wlhosted/payments/models.py:126
 msgid "Additional address information"
 msgstr "ຂໍ້ມູນທີ່ຢູ່ເພີ່ມເຕີມ"
 
-#: wlhosted/payments/models.py:126
+#: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "ລະຫັດໄປສະນີ ແລະ ເມືອງ"
 
-#: wlhosted/payments/models.py:131
+#: wlhosted/payments/models.py:137
 msgid "Postcode"
 msgstr "ລະຫັດໄປສະນີ"
 
-#: wlhosted/payments/models.py:135
+#: wlhosted/payments/models.py:141
 msgid "Country"
 msgstr "ປະເທດ"
 
-#: wlhosted/payments/models.py:193
+#: wlhosted/payments/models.py:205
 msgid "The country has to match your VAT code"
 msgstr "ປະເທດຕ້ອງຕົງກັບລະຫັດ VAT ຂອງທ່ານ"
 
-#: wlhosted/payments/models.py:212
+#: wlhosted/payments/models.py:224
 msgid "Annual"
 msgstr "ປະຈຳປີ"
 
-#: wlhosted/payments/models.py:213
+#: wlhosted/payments/models.py:225
 msgid "Biannual"
 msgstr "ປະຈຳເຄິ່ງປີ"
 
-#: wlhosted/payments/models.py:214
+#: wlhosted/payments/models.py:226
 msgid "Quarterly"
 msgstr "ປະຈຳໄຕມາດ"
 
-#: wlhosted/payments/models.py:215
+#: wlhosted/payments/models.py:227
 msgid "Monthly"
 msgstr "ລາຍເດືອນ"
 
-#: wlhosted/payments/models.py:216
+#: wlhosted/payments/models.py:228
 msgid "One-time"
 msgstr "ຄັ້ງດຽວ"
 
-#: wlhosted/payments/models.py:255
+#: wlhosted/payments/models.py:267
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "ການຊຳລະເງິນໃໝ່"
 
-#: wlhosted/payments/models.py:256
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "ລໍຖ້າການຊຳລະເງິນ"
 
-#: wlhosted/payments/models.py:257
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "ການຊຳລະເງິນຖືກປະຕິເສດ"
 
-#: wlhosted/payments/models.py:258
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "ການຊຳລະເງິນຖືກຍອມຮັບ"
 
-#: wlhosted/payments/models.py:259
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "ການຊຳລະເງິນຖືກປະມວນຜົນແລ້ວ"
