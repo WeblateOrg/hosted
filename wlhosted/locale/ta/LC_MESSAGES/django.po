@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-05 00:21-0600\n"
+"POT-Creation-Date: 2026-12-11 22:03-0600\n"
 "PO-Revision-Date: 2026-05-30 00:36+0000\n"
 "Last-Translator: Automatic translation add-on <noreply-addon-"
 "autotranslate@weblate.org>\n"
@@ -23,25 +23,41 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:43
+#: wlhosted/integrations/forms.py:79
 msgid "E-mail"
 msgstr "மின்னஞ்சல்"
 
-#: wlhosted/integrations/forms.py:45
+#: wlhosted/integrations/forms.py:81
 msgid "Full name"
 msgstr "முழுப்பெயர்"
 
-#: wlhosted/integrations/forms.py:54
+#: wlhosted/integrations/forms.py:90
 msgid "Billing"
 msgstr "பட்டியலிடல்"
 
-#: wlhosted/integrations/forms.py:55
+#: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
 msgstr "நீங்கள் புதுப்பிக்க விரும்பும் பட்டியலிடல் திட்டத்தைத் தேர்வுசெய்க"
 
-#: wlhosted/integrations/forms.py:56
+#: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
 msgstr "புதிய பட்டியலிடல் திட்டத்தை உருவாக்கவும்"
+
+#: wlhosted/integrations/forms.py:150
+msgid ""
+"Could not confirm the billing customer. Please retry this billing later."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:154
+msgid "You cannot manage this billing."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:159
+#: wlhosted/integrations/templates/hosted/create.html:15
+#, fuzzy
+#| msgid "Payments are temporarily inactive."
+msgid "New Hosted payments are temporarily paused."
+msgstr "கொடுப்பனவுகள் தற்காலிகமாக செயலற்றவை."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -63,74 +79,74 @@ msgstr "வணிக சேவைகள் மேலாண்மை வலைப
 msgid "Create billing plan"
 msgstr "பட்டியலிடல் திட்டத்தை உருவாக்கவும்"
 
-#: wlhosted/integrations/templates/hosted/create.html:17
+#: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
 msgstr "புதிய பட்டியலிடல் திட்டம்"
 
-#: wlhosted/integrations/templates/hosted/create.html:19
+#: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "உங்கள் திட்டத்தின் அளவிற்கு பொருந்தக்கூடிய புரவலன் திட்டத்தைத் தேர்வுசெய்க."
 
-#: wlhosted/integrations/templates/hosted/create.html:24
+#: wlhosted/integrations/templates/hosted/create.html:28
 msgid "Current billing status"
 msgstr "தற்போதைய பட்டியலிடல் நிலை"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small for your project."
 msgstr "உங்கள் திட்டத்திற்கு மிகச் சிறியது."
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small"
 msgstr "மிக சிறிய"
 
-#: wlhosted/integrations/templates/hosted/create.html:48
+#: wlhosted/integrations/templates/hosted/create.html:52
 msgid "Selected plan"
 msgstr "தேர்ந்தெடுக்கப்பட்ட திட்டம்"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:54
 msgid "Current plan"
 msgstr "தற்போதைய திட்டம்"
 
-#: wlhosted/integrations/templates/hosted/create.html:56
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
 msgstr "புரவலன் சரம் வரம்பு"
 
-#: wlhosted/integrations/templates/hosted/create.html:61
-#: wlhosted/integrations/templates/hosted/create.html:71
-#: wlhosted/integrations/templates/hosted/create.html:81
-#: wlhosted/integrations/templates/hosted/create.html:91
+#: wlhosted/integrations/templates/hosted/create.html:65
+#: wlhosted/integrations/templates/hosted/create.html:75
+#: wlhosted/integrations/templates/hosted/create.html:85
+#: wlhosted/integrations/templates/hosted/create.html:95
 msgid "Unlimited"
 msgstr "வரம்பற்றது"
 
-#: wlhosted/integrations/templates/hosted/create.html:66
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
 msgstr "மூல சரம் வரம்பு"
 
-#: wlhosted/integrations/templates/hosted/create.html:76
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
 msgstr "மொழிகளின் வரம்பு"
 
-#: wlhosted/integrations/templates/hosted/create.html:86
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
 msgstr "திட்ட வரம்பு"
 
-#: wlhosted/integrations/templates/hosted/create.html:109
+#: wlhosted/integrations/templates/hosted/create.html:113
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s யூரோ / மாதம்"
 
-#: wlhosted/integrations/templates/hosted/create.html:111
-#: wlhosted/integrations/templates/hosted/create.html:122
+#: wlhosted/integrations/templates/hosted/create.html:115
+#: wlhosted/integrations/templates/hosted/create.html:126
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "மதிப்புகூடுதல்வரி உட்பட %(price)s யூரோ"
 
-#: wlhosted/integrations/templates/hosted/create.html:120
+#: wlhosted/integrations/templates/hosted/create.html:124
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s யூரோ / ஆண்டு"
 
-#: wlhosted/integrations/templates/hosted/create.html:133
+#: wlhosted/integrations/templates/hosted/create.html:137
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -140,11 +156,11 @@ msgstr ""
 "என்பது மொழிபெயர்ப்பு வடிவத்தில் வரையறுக்கப்பட்ட உரை அலகு ஆகும், இது ஒரு சொல், வாக்கியம் "
 "அல்லது பத்தி இருக்கலாம்."
 
-#: wlhosted/integrations/templates/hosted/create.html:136
+#: wlhosted/integrations/templates/hosted/create.html:140
 msgid "All listed prices exclude VAT."
 msgstr "பட்டியலிடப்பட்ட அனைத்து விலைகளும் மதிப்புகூடுதல்வரி விலக்குகின்றன."
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:141
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
@@ -152,7 +168,7 @@ msgstr ""
 "ஐரோப்பிய ஒன்றிய இறுதி பயனர்கள் மற்றும் செக் நிறுவனங்கள் கூடுதல் 21%% மதிப்புகூடுதல்வரி "
 "உடன் வசூலிக்கப்படும்."
 
-#: wlhosted/integrations/templates/hosted/create.html:138
+#: wlhosted/integrations/templates/hosted/create.html:142
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr ""
@@ -175,15 +191,15 @@ msgstr "உங்கள் பட்டியலிடல் நிலையை 
 msgid "Your billing plan was paid"
 msgstr "உங்கள் பட்டியலிடல் திட்டம் செலுத்தப்பட்டது"
 
-#: wlhosted/integrations/views.py:264
+#: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
 msgstr "பொருந்தக்கூடிய கட்டணம் எதுவும் கிடைக்கவில்லை."
 
-#: wlhosted/integrations/views.py:272
+#: wlhosted/integrations/views.py:287
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "புரவலன் திட்டத்தை வாங்கியதற்கு நன்றி, அது இப்போது செயலில் உள்ளது."
 
-#: wlhosted/integrations/views.py:280
+#: wlhosted/integrations/views.py:295
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -191,15 +207,15 @@ msgstr ""
 "புரவலன் திட்டத்தை வாங்கியதற்கு நன்றி, அதற்கான கட்டணம் நிலுவையில் உள்ளது மற்றும் பின்னணியில் "
 "செயலாக்கப்படும்."
 
-#: wlhosted/integrations/views.py:293
+#: wlhosted/integrations/views.py:308
 msgid "The payment was rejected: {}"
 msgstr "கட்டணம் நிராகரிக்கப்பட்டது: {}"
 
-#: wlhosted/integrations/views.py:294
+#: wlhosted/integrations/views.py:309
 msgid "Unknown reason"
 msgstr "தெரியாத காரணம்"
 
-#: wlhosted/integrations/views.py:310
+#: wlhosted/integrations/views.py:325
 msgid "Payments are temporarily inactive."
 msgstr "கொடுப்பனவுகள் தற்காலிகமாக செயலற்றவை."
 
@@ -211,94 +227,106 @@ msgstr "இபான் வங்கி பரிமாற்றம்"
 msgid "Payment card"
 msgstr "கட்டண அட்டை"
 
-#: wlhosted/payments/models.py:86
+#: wlhosted/payments/models.py:81
+msgid "PDF + XML"
+msgstr ""
+
+#: wlhosted/payments/models.py:82
+msgid "PDF only"
+msgstr ""
+
+#: wlhosted/payments/models.py:83
+msgid "XML only"
+msgstr ""
+
+#: wlhosted/payments/models.py:92
 msgid "European VAT ID"
 msgstr "ஐரோப்பிய மதிப்புகூடுதல்வரி அடையாளம்"
 
-#: wlhosted/payments/models.py:88
+#: wlhosted/payments/models.py:94
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr ""
 "தயவுசெய்து ஐரோப்பிய ஒன்றிய மதிப்புகூடுதல்வரி அடையாளம்யை நிரப்பவும், பொருந்தவில்லை "
 "என்றால் காலியாக விடவும்."
 
-#: wlhosted/payments/models.py:102
+#: wlhosted/payments/models.py:108
 msgid "Tax registration"
 msgstr "வரி பதிவு"
 
-#: wlhosted/payments/models.py:104
+#: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr "உங்கள் வரி பதிவு விலைப்பட்டியலில் தோன்றினால் அதை நிரப்பவும்."
 
-#: wlhosted/payments/models.py:110
+#: wlhosted/payments/models.py:116
 msgid "Company or individual name"
 msgstr "நிறுவனம் அல்லது தனிப்பட்ட பெயர்"
 
-#: wlhosted/payments/models.py:115
+#: wlhosted/payments/models.py:121
 msgid "Address"
 msgstr "முகவரி"
 
-#: wlhosted/payments/models.py:120
+#: wlhosted/payments/models.py:126
 msgid "Additional address information"
 msgstr "பட்டியலிடல் செய்தி"
 
-#: wlhosted/payments/models.py:126
+#: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "அஞ்சல் குறியீடு மற்றும் நகரம்"
 
-#: wlhosted/payments/models.py:131
+#: wlhosted/payments/models.py:137
 msgid "Postcode"
 msgstr "அஞ்சல் குறியீடு மற்றும் நகரம்"
 
-#: wlhosted/payments/models.py:135
+#: wlhosted/payments/models.py:141
 msgid "Country"
 msgstr "நாடு"
 
-#: wlhosted/payments/models.py:193
+#: wlhosted/payments/models.py:205
 msgid "The country has to match your VAT code"
 msgstr "உங்கள் மதிப்புகூடுதல்வரி குறியீட்டை நாடு பொருத்த வேண்டும்"
 
-#: wlhosted/payments/models.py:212
+#: wlhosted/payments/models.py:224
 msgid "Annual"
 msgstr "ஆண்டு"
 
-#: wlhosted/payments/models.py:213
+#: wlhosted/payments/models.py:225
 msgid "Biannual"
 msgstr "இருண்ட"
 
-#: wlhosted/payments/models.py:214
+#: wlhosted/payments/models.py:226
 msgid "Quarterly"
 msgstr "காலாண்டு"
 
-#: wlhosted/payments/models.py:215
+#: wlhosted/payments/models.py:227
 msgid "Monthly"
 msgstr "மாதாந்திர"
 
-#: wlhosted/payments/models.py:216
+#: wlhosted/payments/models.py:228
 msgid "One-time"
 msgstr "ஒரு முறை"
 
-#: wlhosted/payments/models.py:255
+#: wlhosted/payments/models.py:267
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "புதிய கட்டணம்"
 
-#: wlhosted/payments/models.py:256
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "கட்டணம் காத்திருக்கிறது"
 
-#: wlhosted/payments/models.py:257
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "கட்டணம் நிராகரிக்கப்பட்டது"
 
-#: wlhosted/payments/models.py:258
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "கட்டணம் ஏற்றுக்கொள்ளப்பட்டது"
 
-#: wlhosted/payments/models.py:259
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "கட்டண செயலாக்கப்பட்டது"

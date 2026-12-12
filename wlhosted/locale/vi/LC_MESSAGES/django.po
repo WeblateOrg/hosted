@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-05 00:21-0600\n"
+"POT-Creation-Date: 2026-12-11 22:03-0600\n"
 "PO-Revision-Date: 2026-08-06 08:14+0000\n"
 "Last-Translator: hoanghuy309 <hoanghuy309@gmail.com>\n"
 "Language-Team: Vietnamese <https://hosted.weblate.org/projects/weblate/"
@@ -24,25 +24,41 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 2026.8.1.dev0\n"
 
-#: wlhosted/integrations/forms.py:43
+#: wlhosted/integrations/forms.py:79
 msgid "E-mail"
 msgstr "E-mail"
 
-#: wlhosted/integrations/forms.py:45
+#: wlhosted/integrations/forms.py:81
 msgid "Full name"
 msgstr "Tên đầy đủ"
 
-#: wlhosted/integrations/forms.py:54
+#: wlhosted/integrations/forms.py:90
 msgid "Billing"
 msgstr "Thanh toán"
 
-#: wlhosted/integrations/forms.py:55
+#: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
 msgstr "Chọn kế hoạch thanh toán bạn muốn cập nhật"
 
-#: wlhosted/integrations/forms.py:56
+#: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
 msgstr "Tạo kế hoạch thanh toán mới"
+
+#: wlhosted/integrations/forms.py:150
+msgid ""
+"Could not confirm the billing customer. Please retry this billing later."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:154
+msgid "You cannot manage this billing."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:159
+#: wlhosted/integrations/templates/hosted/create.html:15
+#, fuzzy
+#| msgid "Payments are temporarily inactive."
+msgid "New Hosted payments are temporarily paused."
+msgstr "Các lượt thanh toán tạm thời không hoạt động."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -64,74 +80,74 @@ msgstr "Quản lý dịch vụ thương mại Weblate"
 msgid "Create billing plan"
 msgstr "Tạo kế hoạch thanh toán"
 
-#: wlhosted/integrations/templates/hosted/create.html:17
+#: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
 msgstr "Kế hoạch thanh toán mới"
 
-#: wlhosted/integrations/templates/hosted/create.html:19
+#: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "Vui lòng chọn một kế hoạch lưu trữ vừa với kích cỡ dự án của bạn."
 
-#: wlhosted/integrations/templates/hosted/create.html:24
+#: wlhosted/integrations/templates/hosted/create.html:28
 msgid "Current billing status"
 msgstr "Trạng thái thanh toán hiện tại"
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small for your project."
 msgstr "Quá nhỏ cho dự án của bạn."
 
-#: wlhosted/integrations/templates/hosted/create.html:46
+#: wlhosted/integrations/templates/hosted/create.html:50
 msgid "Too small"
 msgstr "Quá nhỏ"
 
-#: wlhosted/integrations/templates/hosted/create.html:48
+#: wlhosted/integrations/templates/hosted/create.html:52
 msgid "Selected plan"
 msgstr "Kế hoạch đã chọn"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:54
 msgid "Current plan"
 msgstr "Kế hoạch hiện tại"
 
-#: wlhosted/integrations/templates/hosted/create.html:56
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
 msgstr "Giới hạn chuỗi được lưu trữ"
 
-#: wlhosted/integrations/templates/hosted/create.html:61
-#: wlhosted/integrations/templates/hosted/create.html:71
-#: wlhosted/integrations/templates/hosted/create.html:81
-#: wlhosted/integrations/templates/hosted/create.html:91
+#: wlhosted/integrations/templates/hosted/create.html:65
+#: wlhosted/integrations/templates/hosted/create.html:75
+#: wlhosted/integrations/templates/hosted/create.html:85
+#: wlhosted/integrations/templates/hosted/create.html:95
 msgid "Unlimited"
 msgstr "Không giới hạn"
 
-#: wlhosted/integrations/templates/hosted/create.html:66
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
 msgstr "Giới hạn chuỗi nguồn"
 
-#: wlhosted/integrations/templates/hosted/create.html:76
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
 msgstr "Giới hạn ngôn ngữ"
 
-#: wlhosted/integrations/templates/hosted/create.html:86
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
 msgstr "Giới hạn dự án"
 
-#: wlhosted/integrations/templates/hosted/create.html:109
+#: wlhosted/integrations/templates/hosted/create.html:113
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s EUR / tháng"
 
-#: wlhosted/integrations/templates/hosted/create.html:111
-#: wlhosted/integrations/templates/hosted/create.html:122
+#: wlhosted/integrations/templates/hosted/create.html:115
+#: wlhosted/integrations/templates/hosted/create.html:126
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s EUR bao gồm VAT"
 
-#: wlhosted/integrations/templates/hosted/create.html:120
+#: wlhosted/integrations/templates/hosted/create.html:124
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s EUR / năm"
 
-#: wlhosted/integrations/templates/hosted/create.html:133
+#: wlhosted/integrations/templates/hosted/create.html:137
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -141,18 +157,18 @@ msgstr ""
 "là một đơn vị văn bản được định nghĩa theo định dạng dịch thuật, nó có thể "
 "là một từ, câu hoặc đoạn văn."
 
-#: wlhosted/integrations/templates/hosted/create.html:136
+#: wlhosted/integrations/templates/hosted/create.html:140
 msgid "All listed prices exclude VAT."
 msgstr "Tất cả giá được liệt kê đều không bao gồm VAT."
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:141
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr ""
 "Những người dùng cuối ở EU và các công ty ở Séc sẽ bị tính phí thêm 21%% VAT."
 
-#: wlhosted/integrations/templates/hosted/create.html:138
+#: wlhosted/integrations/templates/hosted/create.html:142
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr ""
@@ -175,15 +191,15 @@ msgstr "Kiểm tra trạng thái thanh toán của bạn"
 msgid "Your billing plan was paid"
 msgstr "Kế hoạch thanh toán của bạn đã được trả tiền"
 
-#: wlhosted/integrations/views.py:264
+#: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
 msgstr "Không tìm thấy thanh toán trùng khớp."
 
-#: wlhosted/integrations/views.py:272
+#: wlhosted/integrations/views.py:287
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Cảm ơn bạn vì đã mua một kế hoạch lưu trữ, bây giờ nó đã hoạt động."
 
-#: wlhosted/integrations/views.py:280
+#: wlhosted/integrations/views.py:295
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -191,15 +207,15 @@ msgstr ""
 "Cảm ơn bạn vì đã mua một kế hoạch lưu trữ, lượt thanh toán cho kế hoạch đó "
 "đang chờ và sẽ được xử lý trong nền."
 
-#: wlhosted/integrations/views.py:293
+#: wlhosted/integrations/views.py:308
 msgid "The payment was rejected: {}"
 msgstr "Thanh toán bị từ chối: {}"
 
-#: wlhosted/integrations/views.py:294
+#: wlhosted/integrations/views.py:309
 msgid "Unknown reason"
 msgstr "Không rõ lý do"
 
-#: wlhosted/integrations/views.py:310
+#: wlhosted/integrations/views.py:325
 msgid "Payments are temporarily inactive."
 msgstr "Các lượt thanh toán tạm thời không hoạt động."
 
@@ -211,92 +227,104 @@ msgstr "Chuyển khoản ngân hàng IBAN"
 msgid "Payment card"
 msgstr "Thẻ thanh toán"
 
-#: wlhosted/payments/models.py:86
+#: wlhosted/payments/models.py:81
+msgid "PDF + XML"
+msgstr ""
+
+#: wlhosted/payments/models.py:82
+msgid "PDF only"
+msgstr ""
+
+#: wlhosted/payments/models.py:83
+msgid "XML only"
+msgstr ""
+
+#: wlhosted/payments/models.py:92
 msgid "European VAT ID"
 msgstr "ID VAT châu Âu"
 
-#: wlhosted/payments/models.py:88
+#: wlhosted/payments/models.py:94
 msgid "Please fill in European Union VAT ID, leave blank if not applicable."
 msgstr "Vui lòng điền ID VAT của Liên minh châu Âu, để trống nếu không có."
 
-#: wlhosted/payments/models.py:102
+#: wlhosted/payments/models.py:108
 msgid "Tax registration"
 msgstr "Đăng ký thuế"
 
-#: wlhosted/payments/models.py:104
+#: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
 msgstr "Vui lòng điền thông tin đăng ký thuế (nếu có) vào hóa đơn."
 
-#: wlhosted/payments/models.py:110
+#: wlhosted/payments/models.py:116
 msgid "Company or individual name"
 msgstr "Tên cá nhân hoặc công ty"
 
-#: wlhosted/payments/models.py:115
+#: wlhosted/payments/models.py:121
 msgid "Address"
 msgstr "Địa chỉ"
 
-#: wlhosted/payments/models.py:120
+#: wlhosted/payments/models.py:126
 msgid "Additional address information"
 msgstr "Thông tin địa chỉ bổ sung"
 
-#: wlhosted/payments/models.py:126
+#: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "Mã bưu chính và thành phố"
 
-#: wlhosted/payments/models.py:131
+#: wlhosted/payments/models.py:137
 msgid "Postcode"
 msgstr "Mã bưu chính"
 
-#: wlhosted/payments/models.py:135
+#: wlhosted/payments/models.py:141
 msgid "Country"
 msgstr "Quốc gia"
 
-#: wlhosted/payments/models.py:193
+#: wlhosted/payments/models.py:205
 msgid "The country has to match your VAT code"
 msgstr "Quốc gia phải phù hợp với mã VAT"
 
-#: wlhosted/payments/models.py:212
+#: wlhosted/payments/models.py:224
 msgid "Annual"
 msgstr "Hàng năm"
 
-#: wlhosted/payments/models.py:213
+#: wlhosted/payments/models.py:225
 msgid "Biannual"
 msgstr "Hai lần một năm"
 
-#: wlhosted/payments/models.py:214
+#: wlhosted/payments/models.py:226
 msgid "Quarterly"
 msgstr "Hàng quý"
 
-#: wlhosted/payments/models.py:215
+#: wlhosted/payments/models.py:227
 msgid "Monthly"
 msgstr "Hàng tháng"
 
-#: wlhosted/payments/models.py:216
+#: wlhosted/payments/models.py:228
 msgid "One-time"
 msgstr "Một lần"
 
-#: wlhosted/payments/models.py:255
+#: wlhosted/payments/models.py:267
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Thanh toán mới"
 
-#: wlhosted/payments/models.py:256
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Thanh toán đang chờ"
 
-#: wlhosted/payments/models.py:257
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Thanh toán bị từ chối"
 
-#: wlhosted/payments/models.py:258
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Thanh toán được chấp nhận"
 
-#: wlhosted/payments/models.py:259
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Thanh toán được xử lý"
