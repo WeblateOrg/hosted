@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-11-25 14:31+0000\n"
+"PO-Revision-Date: 2026-12-14 08:54+0000\n"
 "Last-Translator: Milo Ivir <milotype@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Croatian <https://hosted.weblate.org/projects/weblate/hosted/"
 "hr/>\n"
@@ -21,7 +21,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Weblate 2026.12.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: wlhosted/integrations/forms.py:79
 msgid "E-mail"
@@ -37,11 +37,11 @@ msgstr "Naplata"
 
 #: wlhosted/integrations/forms.py:91
 msgid "Choose the billing plan you want to update"
-msgstr "Odaberi tarifu koju želiš aktualizirati"
+msgstr "Odaberi plan naplate koji želiš aktualizirati"
 
 #: wlhosted/integrations/forms.py:92
 msgid "Create new billing plan"
-msgstr "Stvori novu tarifu"
+msgstr "Stvori novi plan naplate"
 
 #: wlhosted/integrations/forms.py:150
 msgid ""
@@ -77,11 +77,11 @@ msgstr "Upravljanje komercijalnim Weblate uslugama"
 
 #: wlhosted/integrations/templates/hosted/create.html:7
 msgid "Create billing plan"
-msgstr "Stvori tarifu"
+msgstr "Stvori plan naplate"
 
 #: wlhosted/integrations/templates/hosted/create.html:21
 msgid "New billing plan"
-msgstr "Nova tarifa"
+msgstr "Nova plan naplate"
 
 #: wlhosted/integrations/templates/hosted/create.html:23
 msgid "Please choose a hosting plan that fits the size of your project."
@@ -180,7 +180,7 @@ msgstr "Zahvaljujemo na plaćanju, tvoja naplata je sada plaćena."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:8
 msgid "This billing plan covers following projects:"
-msgstr "Ova tarifa pokriva sljedeće projekte:"
+msgstr "Ovaj plan naplate pokriva sljedeće projekte:"
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:19
 msgid "Check your billing status"
@@ -188,7 +188,7 @@ msgstr "Provjeri stanje tvoje naplate"
 
 #: wlhosted/integrations/templates/mail/billing_paid_subject.txt:2
 msgid "Your billing plan was paid"
-msgstr "Tvoja tarifa je plaćena"
+msgstr "Tvoj plan naplate je plaćen"
 
 #: wlhosted/integrations/views.py:279
 msgid "No matching payment found."
