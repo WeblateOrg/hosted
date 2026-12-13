@@ -21,14 +21,15 @@
 # eddie <eddieyg233@gmail.com>, 2024.
 # Sketch6580 <sketch6580@users.noreply.hosted.weblate.org>, 2025.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
+# Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-05-30 00:36+0000\n"
-"Last-Translator: Automatic translation add-on <noreply-addon-"
-"autotranslate@weblate.org>\n"
+"PO-Revision-Date: 2026-12-13 14:03+0000\n"
+"Last-Translator: Hosted Weblate user 54392 "
+"<hamburger2048@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/weblate/hosted/zh_Hans/>\n"
 "Language: zh_Hans\n"
@@ -36,7 +37,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 2026.6.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: wlhosted/integrations/forms.py:79
 msgid "E-mail"
@@ -69,10 +70,8 @@ msgstr ""
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "付款暂时无效。"
+msgstr "新的托管服务付款被临时暂停。"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
