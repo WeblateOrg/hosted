@@ -46,6 +46,16 @@ audit the inventory.
       weblate hosted_cutover inventory --format=json > hosted-inventory.json
       python manage.py hosted_cutover audit --hosted-inventory hosted-inventory.json --format=json > audit.json
 
+   Deploy the website release with signed billing lookups before enabling the
+   updated Hosted workers. Export a fresh version 2 inventory. The report
+   summary counts unpaid local trials and never-paid terminated billings
+   separately. Inspect the remaining ``new_customer`` entries and outstanding
+   payments. Deferred billings first register at checkout. An existing website
+   link or processed payment keeps a billing in synchronization, including
+   after trial expiry. Previously registered trials retain their service and
+   customer IDs. An unresolved outstanding payment blocks creation of a fresh
+   customer.
+
    Both website modes write the complete report before returning a nonzero status
    for blocking findings. Omit the format option for a human-readable report.
    Treat reports as internal: they contain payment UUIDs that may grant access
@@ -89,7 +99,7 @@ audit the inventory.
    to pick up the setting. Then enable
    ``PAYMENT_SNAPSHOT_ENABLED`` on Hosted web, worker and beat processes. Run
    ``weblate sync_hosted_billings`` and wait for queued snapshots, including
-   terminated billings and deletions. Export and transfer a fresh inventory,
+   linked terminated billings and deletion acknowledgements. Export and transfer a fresh inventory,
    then run this check on the website:
 
    .. code-block:: sh

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from itertools import batched
 from typing import TYPE_CHECKING
 
 from celery.schedules import crontab
@@ -34,13 +35,19 @@ from weblate.billing.models import Billing, BillingEvent
 from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
+from wlhosted.integrations.billing_evidence import payment_events, trial_registration
 from wlhosted.integrations.models import (
     BillingSyncState,
     handle_received_payment,
     log_rejected_payment,
     sync_billing_customer_names,
 )
-from wlhosted.integrations.snapshots import RetrySnapshot, capture, deliver
+from wlhosted.integrations.snapshots import (
+    RetrySnapshot,
+    capture,
+    deliver,
+    lookup_billings,
+)
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment, date_format, get_period_delta
 
@@ -216,22 +223,49 @@ def send_hosted_snapshot(billing_id: int) -> None:
     if state.snapshot_at and (
         not state.acknowledged_at or state.acknowledged_at < state.snapshot_at
     ):
+        if not state.deleted and "registration" not in state.payload:
+            # Reclassify work queued before the website supported deferred registration.
+            sync_hosted_billing.delay(billing_id)
+            return
         deliver(state)
 
 
 @app.task(
     autoretry_for=(OperationalError, RetrySnapshot), retry_backoff=True, max_retries=8
 )
-def sync_hosted_billing(billing_id: int) -> None:
-    if settings.PAYMENT_SNAPSHOT_ENABLED and capture(billing_id):
-        send_hosted_snapshot.delay(billing_id)
+def sync_hosted_billing(billing_id: int | list[int]) -> None:
+    if not settings.PAYMENT_SNAPSHOT_ENABLED:
+        return
+    ids = [billing_id] if isinstance(billing_id, int) else billing_id
+    linked = set(
+        BillingSyncState.objects.filter(
+            pk__in=ids, customer_id__isnull=False
+        ).values_list("pk", flat=True)
+    )
+    candidates = [
+        billing.pk
+        for billing in Billing.objects.filter(
+            pk__in=set(ids) - linked,
+            state__in=[Billing.STATE_TRIAL, Billing.STATE_TERMINATED],
+            payment_mode=Billing.PaymentMode.LOCAL,
+        ).prefetch_related("invoice_set", payment_events())
+        if trial_registration(billing) == "checkout"
+    ]
+    evidence = lookup_billings(candidates) if candidates else {}
+    for pk in ids:
+        if evidence.get(str(pk)) == "none":
+            continue
+        if capture(pk):
+            send_hosted_snapshot.delay(pk)
 
 
 @app.task
 def reconcile_hosted_billings() -> None:
     if settings.PAYMENT_SNAPSHOT_ENABLED:
-        for billing_id in Billing.objects.values_list("pk", flat=True).iterator():
-            sync_hosted_billing.delay(billing_id)
+        for ids in batched(
+            Billing.objects.order_by("pk").values_list("pk", flat=True).iterator(), 200
+        ):
+            sync_hosted_billing.delay(list(ids))
         for billing_id in (
             BillingSyncState.objects.exclude(pk__in=Billing.objects.values("pk"))
             .filter(

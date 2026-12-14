@@ -66,7 +66,9 @@ def billing_customer(billing_id: int) -> Customer:
     snapshot = capture(billing_id)
     if snapshot is None or snapshot.deleted:
         raise SnapshotError("Billing disappeared during checkout")
-    customer_id = deliver(snapshot)
+    customer_id = deliver(snapshot, checkout=True)
+    if customer_id is None:
+        raise SnapshotError("Checkout requires a registered billing")
     customer = Customer.objects.get(pk=customer_id)
     if customer.origin != get_origin():
         raise SnapshotError(

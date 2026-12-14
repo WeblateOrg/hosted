@@ -12,8 +12,9 @@ from django.core.management.base import CommandError
 from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
-from weblate.billing.models import Billing, BillingEvent
+from weblate.billing.models import Billing
 
+from wlhosted.integrations.billing_evidence import billing_evidence, payment_events
 from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
@@ -25,57 +26,6 @@ from wlhosted.payments.models import Payment
 
 if TYPE_CHECKING:
     from uuid import UUID
-
-
-def billing_evidence(billing: Billing) -> dict[str, Any]:
-    sources: dict[str, list[str]] = defaultdict(list)
-    events: set[str] = set()
-    invalid: list[str] = []
-
-    def record(value: object, source: str) -> None:
-        if pk := normalize_payment_pk(value):
-            sources[str(pk)].append(source)
-        else:
-            invalid.append(source)
-
-    history = billing.payment
-    if isinstance(history, dict):
-        payments = history.get("all", [])
-        if isinstance(payments, list):
-            for value in payments:
-                record(value, "billing.all")
-        else:
-            invalid.append("billing.all")
-        if value := history.get("recurring"):
-            record(value, "billing.recurring")
-    else:
-        invalid.append("billing.payment")
-    paid_history = False
-    for invoice in billing.invoice_set.all():
-        paid_history |= invoice.amount > 0
-        if invoice.payment:
-            record(
-                invoice.payment.get("pk")
-                if isinstance(invoice.payment, dict)
-                else None,
-                f"invoice:{invoice.pk}",
-            )
-    for event in billing.billinglog_set.filter(event=BillingEvent.PAYMENT):
-        paid_history = True
-        value = (
-            event.details.get("payment_id") if isinstance(event.details, dict) else None
-        )
-        if value is None and event.summary.startswith("Billing paid via "):
-            value = event.summary.removeprefix("Billing paid via ")
-        if pk := normalize_payment_pk(value):
-            events.add(str(pk))
-    return {
-        "id": billing.pk,
-        "references": dict(sources),
-        "received": sorted(events),
-        "invalid_sources": sorted(set(invalid)),
-        "paid_history": paid_history,
-    }
 
 
 def inventory() -> dict[str, Any]:
@@ -96,12 +46,18 @@ def collect_inventory() -> dict[str, Any]:
     states = BillingSyncState.objects.in_bulk()
     for billing in (
         Billing.objects.order_by("pk")
-        .prefetch_related("invoice_set")
+        .prefetch_related("invoice_set", payment_events())
         .iterator(chunk_size=200)
     ):
         row = billing_evidence(billing)
         row.update(
             administrators=sorted(str(user.pk) for user in get_billing_owners(billing)),
+            state={
+                Billing.STATE_ACTIVE: "active",
+                Billing.STATE_TRIAL: "trial",
+                Billing.STATE_TERMINATED: "terminated",
+            }[billing.state],
+            payment_mode=billing.payment_mode,
             terminated=billing.state == Billing.STATE_TERMINATED,
             deleted=False,
         )
@@ -110,13 +66,19 @@ def collect_inventory() -> dict[str, Any]:
     rows.extend(
         {
             "id": state.pk,
-            "references": {},
+            "references": {
+                key: ["deletion_snapshot"]
+                for key in state.payload.get("payment_ids", [])
+            },
             "received": [],
-            "paid_history": False,
+            "paid_history": state.payload.get("registration") == "existing"
+            and state.customer_id is None,
             "invalid_sources": [],
             "administrators": [],
             "terminated": True,
             "deleted": True,
+            "state": "terminated",
+            "payment_mode": state.payload.get("payment_mode"),
         }
         for state in states.values()
         if state.pk not in present
@@ -156,7 +118,7 @@ def collect_inventory() -> dict[str, Any]:
         .order_by("pk")
     ]
     return {
-        "version": 1,
+        "version": 2,
         "generated_at": generated.isoformat(),
         "checkout_paused": settings.PAYMENT_CHECKOUT_PAUSED,
         "snapshots_enabled": settings.PAYMENT_SNAPSHOT_ENABLED,
