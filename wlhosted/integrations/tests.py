@@ -51,7 +51,7 @@ from weblate.lang.models import Language
 from weblate.trans.models import Project
 
 from wlhosted.integrations.billing_evidence import billing_evidence, trial_registration
-from wlhosted.integrations.cutover import recover
+from wlhosted.integrations.cutover import collect_inventory, recover
 from wlhosted.integrations.forms import BillingForm, billing_customer
 from wlhosted.integrations.models import (
     BillingSyncState,
@@ -72,6 +72,7 @@ from wlhosted.integrations.snapshots import (
     deliver,
 )
 from wlhosted.integrations.tasks import (
+    capture_hosted_snapshot,
     notify_user_change,
     pending_payments,
     reconcile_hosted_billings,
@@ -186,7 +187,12 @@ class PaymentTest(TestCase):
         fetch.return_value = httpx2.Response(
             200, json={"evidence": {str(trial.pk): "history", str(expired.pk): "none"}}
         )
-        sync_hosted_billing(ids)
+        with patch(
+            "wlhosted.integrations.tasks.capture_hosted_snapshot.delay"
+        ) as enqueue:
+            sync_hosted_billing(ids)
+            enqueue.assert_called_once_with(trial.pk)
+        capture_hosted_snapshot(trial.pk)
         send.assert_called_once_with(trial.pk)
         captured = BillingSyncState.objects.get(pk=trial.pk)
         self.assertEqual(captured.payload["registration"], "checkout")
@@ -210,11 +216,83 @@ class PaymentTest(TestCase):
             200,
             {"deleted": True, "snapshot_at": deleted.payload["snapshot_at"]},
         )
+        acknowledgement = post.return_value[1]
+        for field in ("customer_id", "service_id"):
+            post.return_value = (200, {**acknowledgement, field: 42})
+            with self.assertRaises(SnapshotError):
+                deliver(deleted)
+            deleted.refresh_from_db()
+            self.assertIsNone(deleted.acknowledged_at)
+        post.return_value = (200, acknowledgement)
         self.assertIsNone(deliver(deleted))
         self.assertEqual(post.call_args.args[0]["registration"], "if_present")
         deleted.refresh_from_db()
         self.assertEqual(deleted.acknowledged_at, deleted.snapshot_at)
         self.assertIsNone(deleted.customer_id)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.snapshots.post_snapshot")
+    def test_deletion_discovers_link(self, post: Mock) -> None:
+        bill = self.create_trial()
+        billing_id = bill.pk
+        bill.delete()
+        deleted = capture_existing(billing_id)
+        post.return_value = (
+            200,
+            {
+                "service_id": 10,
+                "customer_id": 20,
+                "snapshot_at": deleted.payload["snapshot_at"],
+            },
+        )
+        self.assertEqual(deliver(deleted), 20)
+        deleted.refresh_from_db()
+        self.assertEqual(deleted.customer_id, 20)
+        self.assertEqual(deleted.acknowledged_at, deleted.snapshot_at)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.send_hosted_snapshot.delay")
+    def test_independent_capture_retries(self, send: Mock) -> None:
+        ids = [
+            Billing.objects.create(state=Billing.STATE_ACTIVE, plan=self.plan_b).pk
+            for _ in range(3)
+        ]
+        with patch(
+            "wlhosted.integrations.tasks.capture_hosted_snapshot.delay"
+        ) as enqueue:
+            sync_hosted_billing(ids)
+            self.assertEqual(enqueue.call_args_list, [call(pk) for pk in ids])
+        with patch(
+            "wlhosted.integrations.tasks.capture",
+            side_effect=[True, RetrySnapshot(), True, RetrySnapshot()],
+        ) as capture_mock:
+            capture_hosted_snapshot(ids[0])
+            with self.assertRaises(RetrySnapshot):
+                capture_hosted_snapshot(ids[1])
+            capture_hosted_snapshot(ids[2])
+            with self.assertRaises(RetrySnapshot):
+                capture_hosted_snapshot(ids[1])
+        self.assertEqual(
+            capture_mock.call_args_list, [call(pk) for pk in [*ids, ids[1]]]
+        )
+        self.assertEqual(send.call_args_list, [call(ids[0]), call(ids[2])])
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    def test_deleted_inventory_evidence(self) -> None:
+        bill = self.create_trial()
+        billing_id = bill.pk
+        payment = str(uuid.uuid4())
+        bill.payment = {"all": [payment]}
+        bill.save()
+        bill.delete()
+        row = next(
+            row for row in collect_inventory()["billings"] if row["id"] == billing_id
+        )
+        self.assertTrue(row["deleted"])
+        self.assertTrue(row["paid_history"])
+        self.assertEqual(row["references"], {payment: ["deletion_snapshot"]})
+        self.assertEqual(row["state"], "terminated")
+        self.assertEqual(row["payment_mode"], "local")
 
     def test_trial_financial_evidence(self) -> None:
         billing = self.create_trial()
@@ -226,6 +304,23 @@ class PaymentTest(TestCase):
         billing.payment = {}
         billing.billinglog_set.create(event=BillingEvent.PAYMENT)
         self.assertEqual(trial_registration(billing), "existing")
+        bad_id = billing.billinglog_set.create(
+            event=BillingEvent.PAYMENT, details={"payment_id": "bad"}
+        )
+        bad_summary = billing.billinglog_set.create(
+            event=BillingEvent.PAYMENT, summary="Billing paid via invalid"
+        )
+        valid = str(uuid.uuid4())
+        billing.billinglog_set.create(
+            event=BillingEvent.PAYMENT, details={"payment_id": valid}
+        )
+        evidence = billing_evidence(billing)
+        self.assertTrue(evidence["paid_history"])
+        self.assertEqual(evidence["received"], [valid])
+        self.assertCountEqual(
+            evidence["invalid_sources"],
+            [f"event:{bad_id.pk}", f"event:{bad_summary.pk}"],
+        )
         billing.payment_mode = Billing.PaymentMode.EXTERNAL
         self.assertEqual(trial_registration(billing), "create")
         billing.payment_mode = Billing.PaymentMode.LOCAL

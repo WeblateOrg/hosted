@@ -255,8 +255,15 @@ def sync_hosted_billing(billing_id: int | list[int]) -> None:
     for pk in ids:
         if evidence.get(str(pk)) == "none":
             continue
-        if capture(pk):
-            send_hosted_snapshot.delay(pk)
+        capture_hosted_snapshot.delay(pk)
+
+
+@app.task(
+    autoretry_for=(OperationalError, RetrySnapshot), retry_backoff=True, max_retries=8
+)
+def capture_hosted_snapshot(billing_id: int) -> None:
+    if settings.PAYMENT_SNAPSHOT_ENABLED and capture(billing_id):
+        send_hosted_snapshot.delay(billing_id)
 
 
 @app.task
