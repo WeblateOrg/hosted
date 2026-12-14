@@ -99,8 +99,9 @@ audit the inventory.
    to pick up the setting. Then enable
    ``PAYMENT_SNAPSHOT_ENABLED`` on Hosted web, worker and beat processes. Run
    ``weblate sync_hosted_billings`` and wait for queued snapshots, including
-   linked terminated billings and deletion acknowledgements. Export and transfer a fresh inventory,
-   then run this check on the website:
+   terminated billings with existing links or payment evidence. Wait for deletion
+   acknowledgements, then export and transfer a fresh inventory and run this
+   check on the website:
 
    .. code-block:: sh
 
@@ -118,6 +119,11 @@ audit the inventory.
    command above. Keep checkout paused while resolving verification failures
    after synchronization starts. Restore ``PAYMENT_CHECKOUT_PAUSED=False`` only after
    ``hosted_cutover verify`` exits successfully on that inventory.
+
+During rollout, measure daily reconciliation time and lookup latency. Inspect
+the PostgreSQL execution plan with buffer statistics for a representative
+200-ID payment lookup with no matches before changing the schedule or adding
+a payment metadata index.
 
 Retry an individual billing with ``weblate sync_hosted_billings BILLING_ID``.
 Monitor worker errors and association conflict logs. When a linked billing reports

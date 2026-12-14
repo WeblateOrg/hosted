@@ -219,11 +219,14 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
-    if (
-        payload.get("registration") == "if_present"
-        and body.get("deleted") is True
-        and body.get("snapshot_at") == payload["snapshot_at"]
-    ):
+    if body.get("deleted") is True:
+        if (
+            payload.get("registration") != "if_present"
+            or body.get("snapshot_at") != payload["snapshot_at"]
+            or "customer_id" in body
+            or "service_id" in body
+        ):
+            raise SnapshotError("Invalid Hosted deletion acknowledgement")
         BillingSyncState.objects.filter(
             pk=state.pk,
             deleted=True,

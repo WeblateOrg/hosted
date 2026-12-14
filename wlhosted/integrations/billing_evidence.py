@@ -21,6 +21,14 @@ def payment_events() -> Prefetch:
     )
 
 
+def event_payment_reference(event: BillingLog) -> object:
+    if isinstance(event.details, dict) and event.details.get("payment_id") is not None:
+        return event.details["payment_id"]
+    if event.summary.startswith("Billing paid via "):
+        return event.summary.removeprefix("Billing paid via ")
+    return None
+
+
 def billing_evidence(billing: Billing) -> dict[str, Any]:
     sources: dict[str, list[str]] = defaultdict(list)
     events: set[str] = set()
@@ -59,13 +67,11 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
         logs = billing.billinglog_set.filter(event=BillingEvent.PAYMENT)
     for event in logs:
         paid_history = True
-        value = (
-            event.details.get("payment_id") if isinstance(event.details, dict) else None
-        )
-        if value is None and event.summary.startswith("Billing paid via "):
-            value = event.summary.removeprefix("Billing paid via ")
+        value = event_payment_reference(event)
         if pk := normalize_payment_pk(value):
             events.add(str(pk))
+        elif value is not None:
+            invalid.append(f"event:{event.pk}")
     return {
         "id": billing.pk,
         "references": dict(sources),
