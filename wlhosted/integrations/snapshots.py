@@ -18,6 +18,7 @@ from weblate.trans.models import Component
 from weblate.utils.requests import fetch_url
 from weblate.utils.version import VERSION
 
+from wlhosted.integrations.billing_evidence import trial_registration
 from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
@@ -80,6 +81,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
                 state.snapshot_at = next_timestamp(state)
                 state.payload.update(
                     state="terminated",
+                    deleted=True,
                     administrators=[],
                     paid=False,
                     snapshot_at=state.snapshot_at.isoformat(),
@@ -96,6 +98,10 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
         )
         state.payload = {
             "billing": billing.pk,
+            "registration": "existing"
+            if state.customer_id
+            else trial_registration(billing),
+            "deleted": deleted,
             "workspace_id": str(billing.workspace_id),
             "workspace_name": billing.workspace.name,
             "customer_name": billing.customer_name,
@@ -161,8 +167,41 @@ def post_snapshot(payload: dict[str, object]) -> tuple[int, dict[str, object]]:
     return response.status_code, body
 
 
-def deliver(state: BillingSyncState) -> int:
-    payload = state.payload
+def lookup_billings(ids: list[int]) -> dict[str, str]:
+    status, body = post_snapshot({"lookup_billings": ids})
+    evidence = body.get("evidence")
+    if (
+        status != 200
+        or not isinstance(evidence, dict)
+        or set(evidence) != set(map(str, ids))
+        or any(
+            value not in ("none", "linked", "history", "outstanding", "conflict")
+            for value in evidence.values()
+        )
+    ):
+        raise RetrySnapshot("Website could not classify Hosted billings")
+    return evidence
+
+
+def delivery_payload(state: BillingSyncState, *, checkout: bool) -> dict[str, object]:
+    payload = state.payload.copy()
+    if payload.get("registration") == "checkout":
+        payload["registration"] = "create" if checkout else "existing"
+    if state.deleted:
+        payload["deleted"] = True
+        if (
+            not state.customer_id
+            and not payload["payment_ids"]
+            and state.payload.get("registration") != "existing"
+        ):
+            payload["registration"] = "if_present"
+        else:
+            payload["registration"] = "existing"
+    return payload
+
+
+def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
+    payload = delivery_payload(state, checkout=checkout)
     status, body = post_snapshot(payload)
     if status == 409:
         LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
@@ -180,6 +219,22 @@ def deliver(state: BillingSyncState) -> int:
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
+    if (
+        payload.get("registration") == "if_present"
+        and body.get("deleted") is True
+        and body.get("snapshot_at") == payload["snapshot_at"]
+    ):
+        BillingSyncState.objects.filter(
+            pk=state.pk,
+            deleted=True,
+            snapshot_at=state.snapshot_at,
+            customer_id__isnull=True,
+        ).update(acknowledged_at=state.snapshot_at)
+        if BillingSyncState.objects.filter(
+            pk=state.pk, customer_id__isnull=False
+        ).exists():
+            raise SnapshotError("Website could not find the previously linked service")
+        return None
     try:
         value = body["snapshot_at"]
         timestamp = parse_datetime(value) if isinstance(value, str) else None
