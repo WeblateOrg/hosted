@@ -188,7 +188,18 @@ class PaymentTest(TestCase):
         with self.assertRaises(RetrySnapshot):
             sync_hosted_billing(ids)
         fetch.return_value = httpx2.Response(
-            200, json={"evidence": {str(trial.pk): "history", str(expired.pk): "none"}}
+            200, json={"evidence": dict.fromkeys(map(str, ids), "outstanding")}
+        )
+        with patch(
+            "wlhosted.integrations.tasks.capture_hosted_snapshot.delay"
+        ) as enqueue:
+            sync_hosted_billing(ids)
+            enqueue.assert_not_called()
+        fetch.return_value = httpx2.Response(
+            200,
+            json={
+                "evidence": {str(trial.pk): "history", str(expired.pk): "outstanding"}
+            },
         )
         with patch(
             "wlhosted.integrations.tasks.capture_hosted_snapshot.delay"
@@ -310,7 +321,10 @@ class PaymentTest(TestCase):
         enqueue.assert_not_called()
         self.assertFalse(BillingSyncState.objects.filter(pk=bill.pk).exists())
 
-        for evidence in ("history", "outstanding", "linked"):
+        lookup.return_value = {str(bill.pk): "outstanding"}
+        sync_hosted_billing(bill.pk)
+        enqueue.assert_not_called()
+        for evidence in ("history", "linked"):
             lookup.return_value = {str(bill.pk): evidence}
             sync_hosted_billing(bill.pk)
             enqueue.assert_called_once_with(bill.pk)
