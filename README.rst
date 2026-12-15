@@ -50,11 +50,16 @@ audit the inventory.
    updated Hosted workers. Export a fresh version 3 inventory. The report
    summary counts unpaid active Libre hosting, trials and never-paid terminated
    billings separately. Inspect the remaining ``new_customer`` entries and
-   outstanding payments. Deferred billings first register at checkout. An existing website
+   outstanding payments. Unfinished attempts alone do not trigger background
+   registration. Deferred billings first register at checkout. An existing website
    link or processed payment keeps a billing in synchronization, including
    after trial expiry. Previously registered trials retain their service and
    customer IDs. An unresolved outstanding payment blocks creation of a fresh
-   customer.
+   customer. Before cutover, drain queued ThePay notifications on the website
+   with ``process_payments``. Preview ``cleanup_services --payments-only`` and
+   apply with ``--delete`` or wait for the weekly run. Export a fresh inventory
+   and use ``hosted_cutover payments --hosted-inventory hosted-inventory.json``
+   on the website to review remaining attempts before merging customers.
 
    Both website modes write the complete report before returning a nonzero status
    for blocking findings. Omit the format option for a human-readable report.

@@ -265,7 +265,8 @@ def sync_hosted_billing(billing_id: int | list[int]) -> None:
     ]
     evidence = lookup_billings(candidates) if candidates else {}
     for pk in ids:
-        if evidence.get(str(pk)) == "none":
+        # An unfinished attempt cannot establish a payer. Settlement will resync.
+        if evidence.get(str(pk)) in {"none", "outstanding"}:
             continue
         capture_hosted_snapshot.delay(pk)
 
