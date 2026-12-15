@@ -81,12 +81,11 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
     }
 
 
-def trial_registration(billing: Billing) -> str:
+def billing_registration(billing: Billing) -> str:
     """Return the permitted initial registration for this billing."""
-    if billing.payment_mode != Billing.PaymentMode.LOCAL or billing.state not in {
-        Billing.STATE_TRIAL,
-        Billing.STATE_TERMINATED,
-    }:
+    if billing.payment_mode != Billing.PaymentMode.LOCAL or (
+        billing.state == Billing.STATE_ACTIVE and not billing.is_libre
+    ):
         return "create"
     evidence = billing_evidence(billing)
     if any(evidence[key] for key in ("paid_history", "references", "invalid_sources")):

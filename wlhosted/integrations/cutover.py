@@ -45,7 +45,8 @@ def collect_inventory() -> dict[str, Any]:
     rows = []
     states = BillingSyncState.objects.in_bulk()
     for billing in (
-        Billing.objects.order_by("pk")
+        Billing.objects.select_related("plan")
+        .order_by("pk")
         .prefetch_related("invoice_set", payment_events())
         .iterator(chunk_size=200)
     ):
@@ -57,6 +58,7 @@ def collect_inventory() -> dict[str, Any]:
                 Billing.STATE_TRIAL: "trial",
                 Billing.STATE_TERMINATED: "terminated",
             }[billing.state],
+            active_libre=billing.state == Billing.STATE_ACTIVE and billing.is_libre,
             payment_mode=billing.payment_mode,
             terminated=billing.state == Billing.STATE_TERMINATED,
             deleted=False,
@@ -77,6 +79,7 @@ def collect_inventory() -> dict[str, Any]:
             "administrators": [],
             "terminated": True,
             "deleted": True,
+            "active_libre": False,
             "state": "terminated",
             "payment_mode": state.payload.get("payment_mode"),
         }
@@ -118,7 +121,7 @@ def collect_inventory() -> dict[str, Any]:
         .order_by("pk")
     ]
     return {
-        "version": 2,
+        "version": 3,
         "generated_at": generated.isoformat(),
         "checkout_paused": settings.PAYMENT_CHECKOUT_PAUSED,
         "snapshots_enabled": settings.PAYMENT_SNAPSHOT_ENABLED,

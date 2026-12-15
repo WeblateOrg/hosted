@@ -50,7 +50,10 @@ from weblate.billing.tasks import notify_expired
 from weblate.lang.models import Language
 from weblate.trans.models import Project
 
-from wlhosted.integrations.billing_evidence import billing_evidence, trial_registration
+from wlhosted.integrations.billing_evidence import (
+    billing_evidence,
+    billing_registration,
+)
 from wlhosted.integrations.cutover import collect_inventory, recover
 from wlhosted.integrations.forms import BillingForm, billing_customer
 from wlhosted.integrations.models import (
@@ -294,16 +297,72 @@ class PaymentTest(TestCase):
         self.assertEqual(row["state"], "terminated")
         self.assertEqual(row["payment_mode"], "local")
 
+    @override_settings(OFFER_HOSTING=True, PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.lookup_billings")
+    @patch("wlhosted.integrations.tasks.capture_hosted_snapshot.delay")
+    def test_active_libre_registration(self, enqueue: Mock, lookup: Mock) -> None:
+        bill = Billing.objects.create(state=Billing.STATE_ACTIVE, plan=self.plan_d)
+        add_billing_owner(bill, self.user)
+        self.assertTrue(collect_inventory()["billings"][0]["active_libre"])
+        lookup.return_value = {str(bill.pk): "none"}
+        sync_hosted_billing(bill.pk)
+        lookup.assert_called_once_with([bill.pk])
+        enqueue.assert_not_called()
+        self.assertFalse(BillingSyncState.objects.filter(pk=bill.pk).exists())
+
+        for evidence in ("history", "outstanding", "linked"):
+            lookup.return_value = {str(bill.pk): evidence}
+            sync_hosted_billing(bill.pk)
+            enqueue.assert_called_once_with(bill.pk)
+            enqueue.reset_mock()
+
+        snapshot = capture_existing(bill.pk)
+        self.assertEqual(snapshot.payload["registration"], "checkout")
+        snapshot.payload["registration"] = "create"
+        snapshot.save(update_fields=["payload"])
+        with patch(
+            "wlhosted.integrations.tasks.sync_hosted_billing.delay"
+        ) as reclassify:
+            send_hosted_snapshot(bill.pk)
+            reclassify.assert_called_once_with(bill.pk)
+
+        customer = Customer.objects.create(user_id=-1, origin=get_origin())
+        with patch("wlhosted.integrations.snapshots.post_snapshot") as post:
+
+            def acknowledge(
+                payload: dict[str, object],
+            ) -> tuple[int, dict[str, object]]:
+                self.assertEqual(payload["registration"], "create")
+                return 200, {
+                    "service_id": 1,
+                    "customer_id": customer.pk,
+                    "snapshot_at": payload["snapshot_at"],
+                }
+
+            post.side_effect = acknowledge
+            self.create_payment(billing=bill.pk)
+            post.assert_called_once()
+        self.assertEqual(Payment.objects.get().customer_id, customer.pk)
+        lookup.reset_mock()
+        sync_hosted_billing(bill.pk)
+        lookup.assert_not_called()
+        enqueue.assert_called_once_with(bill.pk)
+
+        bill.payment = {"all": [str(uuid.uuid4())]}
+        self.assertEqual(billing_registration(bill), "existing")
+        bill.payment_mode = Billing.PaymentMode.EXTERNAL
+        self.assertEqual(billing_registration(bill), "create")
+
     def test_trial_financial_evidence(self) -> None:
         billing = self.create_trial()
-        self.assertEqual(trial_registration(billing), "checkout")
+        self.assertEqual(billing_registration(billing), "checkout")
         billing.state = Billing.STATE_TERMINATED
-        self.assertEqual(trial_registration(billing), "checkout")
+        self.assertEqual(billing_registration(billing), "checkout")
         billing.payment = {"all": ["invalid"]}
-        self.assertEqual(trial_registration(billing), "existing")
+        self.assertEqual(billing_registration(billing), "existing")
         billing.payment = {}
         billing.billinglog_set.create(event=BillingEvent.PAYMENT)
-        self.assertEqual(trial_registration(billing), "existing")
+        self.assertEqual(billing_registration(billing), "existing")
         bad_id = billing.billinglog_set.create(
             event=BillingEvent.PAYMENT, details={"payment_id": "bad"}
         )
@@ -322,10 +381,10 @@ class PaymentTest(TestCase):
             [f"event:{bad_id.pk}", f"event:{bad_summary.pk}"],
         )
         billing.payment_mode = Billing.PaymentMode.EXTERNAL
-        self.assertEqual(trial_registration(billing), "create")
+        self.assertEqual(billing_registration(billing), "create")
         billing.payment_mode = Billing.PaymentMode.LOCAL
         billing.state = Billing.STATE_ACTIVE
-        self.assertEqual(trial_registration(billing), "create")
+        self.assertEqual(billing_registration(billing), "create")
 
     @override_settings(
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
@@ -1297,7 +1356,7 @@ class PaymentTest(TestCase):
         output = StringIO()
         call_command("hosted_cutover", "inventory", "--format=json", stdout=output)
         data = json.loads(output.getvalue())
-        self.assertEqual(data["version"], 2)
+        self.assertEqual(data["version"], 3)
         self.assertEqual(data["billings"][0]["state"], "trial")
         self.assertEqual(data["billings"][0]["payment_mode"], "local")
         self.assertEqual(data["outstanding"][0]["payment"], str(payment.pk))
