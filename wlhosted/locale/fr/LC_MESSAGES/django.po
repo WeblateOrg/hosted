@@ -10,21 +10,23 @@
 # Mickaël Binos <mickaelbinos@outlook.com>, 2025.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Mickaël Binos <mickael81@users.noreply.hosted.weblate.org>, 2026.
+# Christian Wia <christianwia@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-11-03 11:47+0000\n"
-"Last-Translator: Mickaël Binos <mickael81@users.noreply.hosted.weblate.org>\n"
-"Language-Team: French <https://hosted.weblate.org/projects/weblate/hosted/fr/"
-">\n"
+"PO-Revision-Date: 2026-12-16 03:51+0000\n"
+"Last-Translator: Christian Wia "
+"<christianwia@users.noreply.hosted.weblate.org>\n"
+"Language-Team: French <https://hosted.weblate.org/projects/weblate/hosted/"
+"fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.11.1.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: wlhosted/integrations/forms.py:79
 msgid "E-mail"
@@ -50,17 +52,17 @@ msgstr "Créer un nouveau plan de facturation"
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
+"Le client de la facture n'a pas pu être déterminé. Veuillez recommencer "
+"cette facturation ultérieurement."
 
 #: wlhosted/integrations/forms.py:154
 msgid "You cannot manage this billing."
-msgstr ""
+msgstr "Vous ne pouvez pas gérer cette facture."
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "Les paiements sont temporairement inactifs."
+msgstr "Les nouveaux paiements Hosted sont temporairement suspendus."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -113,7 +115,7 @@ msgstr "Offre actuelle"
 
 #: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Hosted strings limit"
-msgstr "Limite de chaînes hébergées"
+msgstr "Limite des chaînes hébergées"
 
 #: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
@@ -124,11 +126,11 @@ msgstr "Illimité"
 
 #: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Source strings limit"
-msgstr "Limite de chaînes source"
+msgstr "Limite des chaînes source"
 
 #: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Languages limit"
-msgstr "Limite de langues"
+msgstr "Limite des langues"
 
 #: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Projects limit"
@@ -235,15 +237,15 @@ msgstr "Carte bancaire"
 
 #: wlhosted/payments/models.py:81
 msgid "PDF + XML"
-msgstr ""
+msgstr "PDF + XML"
 
 #: wlhosted/payments/models.py:82
 msgid "PDF only"
-msgstr ""
+msgstr "PDF uniquement"
 
 #: wlhosted/payments/models.py:83
 msgid "XML only"
-msgstr ""
+msgstr "XML uniquement"
 
 #: wlhosted/payments/models.py:92
 msgid "European VAT ID"
