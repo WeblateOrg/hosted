@@ -61,7 +61,12 @@ audit the inventory.
    Treat reports as internal: they contain payment UUIDs that may grant access
    to grandfathered payments.
 
-#. Resolve historical findings. The inventory labels each UUID by its source:
+#. Resolve historical findings. For ``multiple_payers``, follow the website's
+   `payer reconciliation procedure <https://github.com/WeblateOrg/website/blob/main/HOSTED-SYNC.md#review-multiple-payers>`_
+   to distinguish duplicate customer records from payments by different customers.
+   Wait until checkout is paused before merging confirmed duplicates in CRM.
+
+   The inventory labels each UUID by its source:
    billing history, the recurring pointer, or an invoice. The website also checks
    processed billing tags and recurring-payment links. If a successful Hosted
    payment event identifies a missing UUID, review the billing, payer and origin.
