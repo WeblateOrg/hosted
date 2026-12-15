@@ -16,7 +16,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-12-14 08:54+0000\n"
+"PO-Revision-Date: 2026-12-16 03:51+0000\n"
 "Last-Translator: Jim Kats <jimkats1@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Greek <https://hosted.weblate.org/projects/weblate/hosted/el/>"
 "\n"
@@ -60,10 +60,8 @@ msgstr "Δεν μπορείτε να διαχειριστείτε αυτήν τ�
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "Οι πληρωμές είναι προσωρινά ανενεργές."
+msgstr "Οι νέες πληρωμές του Hosted είναι προσωρινά σε παύση."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
