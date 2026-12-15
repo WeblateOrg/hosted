@@ -18,7 +18,7 @@ from weblate.trans.models import Component
 from weblate.utils.requests import fetch_url
 from weblate.utils.version import VERSION
 
-from wlhosted.integrations.billing_evidence import trial_registration
+from wlhosted.integrations.billing_evidence import billing_registration
 from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
@@ -100,7 +100,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
             "billing": billing.pk,
             "registration": "existing"
             if state.customer_id
-            else trial_registration(billing),
+            else billing_registration(billing),
             "deleted": deleted,
             "workspace_id": str(billing.workspace_id),
             "workspace_name": billing.workspace.name,

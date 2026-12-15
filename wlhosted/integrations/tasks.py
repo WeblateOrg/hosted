@@ -35,7 +35,7 @@ from weblate.billing.models import Billing, BillingEvent
 from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
-from wlhosted.integrations.billing_evidence import payment_events, trial_registration
+from wlhosted.integrations.billing_evidence import billing_registration, payment_events
 from wlhosted.integrations.models import (
     BillingSyncState,
     handle_received_payment,
@@ -213,6 +213,17 @@ def setup_periodic_tasks(sender: Celery, **kwargs: object) -> None:
     )
 
 
+def needs_reclassification(state: BillingSyncState) -> bool:
+    registration = state.payload.get("registration")
+    if registration is None:
+        return True
+    if registration != "create" or state.customer_id:
+        return False
+    # A queued snapshot can predate Libre deferral or a change of plan.
+    billing = Billing.objects.select_related("plan").filter(pk=state.pk).first()
+    return billing is None or billing_registration(billing) != "create"
+
+
 @app.task(
     autoretry_for=(RetrySnapshot, OperationalError), retry_backoff=True, max_retries=8
 )
@@ -223,7 +234,7 @@ def send_hosted_snapshot(billing_id: int) -> None:
     if state.snapshot_at and (
         not state.acknowledged_at or state.acknowledged_at < state.snapshot_at
     ):
-        if not state.deleted and "registration" not in state.payload:
+        if not state.deleted and needs_reclassification(state):
             # Reclassify work queued before the website supported deferred registration.
             sync_hosted_billing.delay(billing_id)
             return
@@ -246,10 +257,11 @@ def sync_hosted_billing(billing_id: int | list[int]) -> None:
         billing.pk
         for billing in Billing.objects.filter(
             pk__in=set(ids) - linked,
-            state__in=[Billing.STATE_TRIAL, Billing.STATE_TERMINATED],
             payment_mode=Billing.PaymentMode.LOCAL,
-        ).prefetch_related("invoice_set", payment_events())
-        if trial_registration(billing) == "checkout"
+        )
+        .select_related("plan")
+        .prefetch_related("invoice_set", payment_events())
+        if billing_registration(billing) == "checkout"
     ]
     evidence = lookup_billings(candidates) if candidates else {}
     for pk in ids:

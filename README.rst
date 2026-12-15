@@ -47,10 +47,10 @@ audit the inventory.
       python manage.py hosted_cutover audit --hosted-inventory hosted-inventory.json --format=json > audit.json
 
    Deploy the website release with signed billing lookups before enabling the
-   updated Hosted workers. Export a fresh version 2 inventory. The report
-   summary counts unpaid local trials and never-paid terminated billings
-   separately. Inspect the remaining ``new_customer`` entries and outstanding
-   payments. Deferred billings first register at checkout. An existing website
+   updated Hosted workers. Export a fresh version 3 inventory. The report
+   summary counts unpaid active Libre hosting, trials and never-paid terminated
+   billings separately. Inspect the remaining ``new_customer`` entries and
+   outstanding payments. Deferred billings first register at checkout. An existing website
    link or processed payment keeps a billing in synchronization, including
    after trial expiry. Previously registered trials retain their service and
    customer IDs. An unresolved outstanding payment blocks creation of a fresh
