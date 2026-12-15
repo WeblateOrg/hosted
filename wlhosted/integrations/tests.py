@@ -547,6 +547,9 @@ class PaymentTest(TestCase):
         self.client.post(url, {**params, "billing": bill.pk})
         self.assertEqual(Payment.objects.count(), 2)
         pending_payments()
+        bill.refresh_from_db()
+        self.assertEqual(bill.state, Billing.STATE_ACTIVE)
+        self.assertEqual(bill.payment["recurring"], str(payment.pk))
         self.assertEqual(
             bill.billinglog_set.get(event=BillingEvent.PAYMENT).user, self.user
         )
@@ -1829,6 +1832,7 @@ class PaymentTest(TestCase):
         last_invoice.end = timezone.now() - relativedelta(days=7)
         last_invoice.save()
 
+        payment.refresh_from_db()
         return payment, bill, invoices
 
     def run_recurring(self, *, add_project: bool = True, add_user: bool = True) -> None:
@@ -1872,6 +1876,47 @@ class PaymentTest(TestCase):
         )
         self.assertIsNone(recurring_log.user)
         self.assertTrue(recurring_log.details["automatic"])
+        bill.refresh_from_db()
+        self.assertEqual(bill.payment["recurring"], str(payment.pk))
+
+    @override_settings(PAYMENT_DEBUG=True)
+    def test_recurring_accepted_after_termination(self) -> None:
+        original, bill, invoices = self.prepare_recurring("pay")
+        repeated = original.repeat_payment(billing=bill.pk, plan=None)
+        bill.state = Billing.STATE_TERMINATED
+        bill.payment.pop("recurring")
+        bill.save()
+        repeated.state = Payment.ACCEPTED
+        repeated.save()
+
+        with self.assertLogs("wlhosted.integrations.models", level="WARNING"):
+            pending_payments()
+
+        bill.refresh_from_db()
+        repeated.refresh_from_db()
+        self.assertEqual(repeated.state, Payment.PROCESSED)
+        self.assertEqual(bill.state, Billing.STATE_TERMINATED)
+        self.assertNotIn("recurring", bill.payment)
+        self.assertIn(str(repeated.pk), bill.payment["all"])
+        self.assertEqual(bill.invoice_set.count(), invoices + 1)
+        self.assertTrue(
+            bill.billinglog_set.get(
+                event=BillingEvent.PAYMENT, details__payment_id=str(repeated.pk)
+            ).details["review_required"]
+        )
+
+    @override_settings(PAYMENT_DEBUG=True)
+    def test_recurring_accepted_after_cancellation(self) -> None:
+        original, bill, _invoices = self.prepare_recurring("pay")
+        repeated = original.repeat_payment(billing=bill.pk, plan=None)
+        bill.payment.pop("recurring")
+        bill.save(update_fields=["payment"])
+        repeated.state = Payment.ACCEPTED
+        repeated.save()
+        pending_payments()
+        bill.refresh_from_db()
+        self.assertNotIn("recurring", bill.payment)
+        self.assertEqual(bill.state, Billing.STATE_ACTIVE)
 
     @override_settings(
         PAYMENT_DEBUG=True, PAYMENT_REDIRECT_URL="http://example.com/payment"
@@ -1948,8 +1993,8 @@ class PaymentTest(TestCase):
         self.assertEqual(bill.payment["recurring"], str(payment.pk))
 
         # Fake payment method
-        payment.details["backend"] = "invalid"
-        payment.save()
+        payment.backend = "invalid"
+        payment.save(update_fields=["backend"])
 
         self.run_recurring()
 

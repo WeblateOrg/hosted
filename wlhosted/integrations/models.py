@@ -291,6 +291,18 @@ def log_rejected_payment(payment: Payment) -> None:
     payment.save(update_fields=["extra"])
 
 
+def record_billing_payment(billing: Billing, payment: Payment) -> None:
+    # A repeat must not undo cancellation or replace a newer checkout.
+    if payment.repeat_id:
+        if billing.is_terminated:
+            billing.payment.pop("recurring", None)
+    elif payment.recurring:
+        billing.payment["recurring"] = payment.pk
+    else:
+        billing.payment.pop("recurring", None)
+    billing.payment.setdefault("all", []).append(payment.pk)
+
+
 @transaction.atomic
 @transaction.atomic(using="payments_db")
 def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0912
@@ -304,6 +316,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
         # Needed for new payments only
         plan = Plan.objects.get(pk=plan_id)
     plan_change_details = {}
+    late_renewal = False
     if "billing" in payment.extra:
         billing = (
             Billing.objects.select_for_update()
@@ -315,12 +328,20 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
                 "Missing billing for Hosted payment %s", payment.pk
             )
             return None
-        if billing.removal:
+        late_renewal = bool(payment.repeat_id) and billing.is_terminated
+        if late_renewal:
+            logging.getLogger(__name__).warning(
+                "Review automatic payment %s received after billing %s terminated",
+                payment.pk,
+                billing.pk,
+            )
+        elif billing.removal:
             from wlhosted.integrations.tasks import notify_paid_removal  # noqa: PLC0415
 
             notify_paid_removal.delay(billing.id)
-        billing.removal = None
-        billing.state = Billing.STATE_ACTIVE
+        if not late_renewal:
+            billing.removal = None
+            billing.state = Billing.STATE_ACTIVE
         if plan is not None:
             old_plan = billing.plan
             if (old_plan_id := billing.plan_id) and old_plan_id != plan.pk:
@@ -340,20 +361,11 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
     else:
         return None
 
-    # Update recurrence information
-    if payment.recurring:
-        billing.payment["recurring"] = payment.pk
-    elif payment.repeat:
-        billing.payment["recurring"] = payment.repeat.pk
-    elif "recurring" in billing.payment:
-        del billing.payment["recurring"]
-    # Store all payment links
-    if "all" not in billing.payment:
-        billing.payment["all"] = []
-    billing.payment["all"].append(payment.pk)
-
+    record_billing_payment(billing, payment)
     billing.save()
     payment_details = get_hosted_payment_log_details(payment, billing, "received")
+    if late_renewal:
+        payment_details["review_required"] = True
     payment_details.update(plan_change_details)
     billing.billinglog_set.create(
         event=BillingEvent.PAYMENT,
