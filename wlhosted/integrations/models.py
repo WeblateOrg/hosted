@@ -212,23 +212,37 @@ def get_payment_user(payment: Payment) -> User | None:
     return User.objects.filter(pk=user_id).first()
 
 
-def get_payment_plan(payment: Payment, billing: Billing) -> Plan:
+def get_rejected_payment_log_plan(payment: Payment, billing: Billing) -> Plan:
     plan_id = payment.extra.get("plan")
-    if plan_id:
-        return Plan.objects.get(pk=plan_id)
-    return billing.plan
+    if not plan_id:
+        return billing.plan
+    plan = Plan.objects.filter(pk=plan_id).first()
+    if plan is not None:
+        return plan
+
+    # Historical rejections can outlive the plan. Only reconstruct it for display.
+    name = (
+        billing.billinglog_set.filter(
+            event=BillingEvent.PAYMENT_INITIATED,
+            details__payment_id=str(payment.pk),
+            details__plan__id=plan_id,
+        )
+        .values_list("details__plan__name", flat=True)
+        .first()
+    )
+    return Plan(pk=plan_id, name=name or f"#{plan_id}")
 
 
 def get_hosted_payment_log_details(
     payment: Payment,
-    billing: Billing,
+    plan: Plan,
     outcome: str,
     *,
     reason: str = "",
 ) -> dict[str, object]:
     return get_payment_log_details(
         payment.pk,
-        get_payment_plan(payment, billing),
+        plan,
         payment.extra.get("period", ""),
         automatic=bool(payment.repeat_id),
         outcome=outcome,
@@ -281,7 +295,7 @@ def log_rejected_payment(payment: Payment) -> None:
             summary=f"Payment rejected via {payment.pk}",
             details=get_hosted_payment_log_details(
                 payment,
-                billing,
+                get_rejected_payment_log_plan(payment, billing),
                 "rejected",
                 reason=payment.details.get("reject_reason", ""),
             ),
@@ -363,7 +377,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
 
     record_billing_payment(billing, payment)
     billing.save()
-    payment_details = get_hosted_payment_log_details(payment, billing, "received")
+    payment_details = get_hosted_payment_log_details(payment, billing.plan, "received")
     if late_renewal:
         payment_details["review_required"] = True
     payment_details.update(plan_change_details)

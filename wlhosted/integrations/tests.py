@@ -1279,6 +1279,57 @@ class PaymentTest(TestCase):
             1,
         )
 
+    def test_rejected_deleted_plan_uses_initiated_payment_log(self) -> None:
+        bill = self.create_trial()
+        self.create_payment(billing=bill.pk)
+        payment = Payment.objects.get()
+        payment.state = Payment.REJECTED
+        payment.save(update_fields=["state"])
+        plan_id = self.plan_a.pk
+        self.plan_a.delete()
+
+        pending_payments()
+        pending_payments()
+
+        log = bill.billinglog_set.get(event=BillingEvent.PAYMENT_REJECTED)
+        self.assertEqual(log.details["plan"], {"id": plan_id, "name": "Plan A"})
+        payment.refresh_from_db()
+        self.assertTrue(payment.extra["billing_rejection_logged"])
+        bill.refresh_from_db()
+        self.assertEqual(bill.plan, self.plan_b)
+
+    def test_rejected_deleted_plan_does_not_block_accepted_payment(self) -> None:
+        bill = self.create_trial()
+        self.create_payment(billing=bill.pk)
+        rejected = Payment.objects.get()
+        rejected.state = Payment.REJECTED
+        rejected.details = {"reject_reason": "Card declined"}
+        rejected.save(update_fields=["state", "details"])
+        bill.billinglog_set.filter(event=BillingEvent.PAYMENT_INITIATED).delete()
+        plan_id = self.plan_a.pk
+        self.plan_a.delete()
+        self.create_payment(billing=bill.pk, plan=self.plan_b.pk)
+        accepted = Payment.objects.exclude(pk=rejected.pk).get()
+        accepted.state = Payment.ACCEPTED
+        accepted.save(update_fields=["state"])
+
+        pending_payments()
+
+        log = bill.billinglog_set.get(event=BillingEvent.PAYMENT_REJECTED)
+        self.assertEqual(log.details["plan"], {"id": plan_id, "name": f"#{plan_id}"})
+        self.assertIn("Card declined", str(log.get_details_display()))
+        accepted.refresh_from_db()
+        self.assertEqual(accepted.state, Payment.PROCESSED)
+
+    def test_accepted_deleted_plan_requires_existing_plan(self) -> None:
+        bill = self.create_trial()
+        self.create_payment(billing=bill.pk)
+        Payment.objects.update(state=Payment.ACCEPTED)
+        self.plan_a.delete()
+
+        with self.assertRaises(Plan.DoesNotExist):
+            pending_payments()
+
     def test_rejected_new_payment_does_not_create_billing_log(self) -> None:
         self.create_payment()
         Payment.objects.update(state=Payment.REJECTED)
