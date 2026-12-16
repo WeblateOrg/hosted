@@ -365,7 +365,8 @@ class PaymentTest(TestCase):
         bill.payment = {"all": [str(uuid.uuid4())]}
         self.assertEqual(billing_registration(bill), "existing")
         bill.payment_mode = Billing.PaymentMode.EXTERNAL
-        self.assertEqual(billing_registration(bill), "create")
+        with self.assertNumQueries(0), self.assertNumQueries(0, using="payments_db"):
+            self.assertEqual(billing_registration(bill), "create")
 
     def test_trial_financial_evidence(self) -> None:
         billing = self.create_trial()
@@ -398,7 +399,89 @@ class PaymentTest(TestCase):
         self.assertEqual(billing_registration(billing), "create")
         billing.payment_mode = Billing.PaymentMode.LOCAL
         billing.state = Billing.STATE_ACTIVE
+        self.assertEqual(billing_registration(billing), "existing")
+        billing.billinglog_set.all().delete()
         self.assertEqual(billing_registration(billing), "create")
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.capture_hosted_snapshot.delay")
+    def test_active_paid_billing_skips_deferral_queries(self, enqueue: Mock) -> None:
+        bill = Billing.objects.create(
+            state=Billing.STATE_ACTIVE,
+            plan=self.plan_b,
+            payment={"all": [str(uuid.uuid4())]},
+        )
+        # Only the existing associations and unlinked billing with its plan.
+        with self.assertNumQueries(2), self.assertNumQueries(0, using="payments_db"):
+            sync_hosted_billing(bill.pk)
+        enqueue.assert_called_once_with(bill.pk)
+        self.assertEqual(billing_registration(bill), "existing")
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.tasks.lookup_billings")
+    @patch("wlhosted.integrations.tasks.capture_hosted_snapshot.delay")
+    def test_failed_attempt_evidence(self, enqueue: Mock, lookup: Mock) -> None:
+        bill = self.create_trial()
+        customer = Customer.objects.create(user_id=-1, origin=get_origin())
+        keys = [
+            str(Payment.objects.create(customer=customer, amount=10, state=state).pk)
+            for state in (Payment.REJECTED, Payment.CANCELLED)
+        ]
+        bill.payment = {"all": keys}
+        bill.save()
+        self.assertEqual(billing_registration(bill), "checkout")
+        self.assertEqual(
+            collect_inventory()["billings"][0]["references"],
+            {key: ["billing.all"] for key in keys},
+        )
+        lookup.return_value = {str(bill.pk): "none"}
+        sync_hosted_billing([bill.pk])
+        lookup.assert_called_once_with([bill.pk])
+        enqueue.assert_not_called()
+        bill.payment["recurring"] = keys[0]
+        self.assertEqual(billing_registration(bill), "existing")
+        bill.state = Billing.STATE_TERMINATED
+        self.assertEqual(billing_registration(bill), "checkout")
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.snapshots.post_snapshot")
+    def test_delete_failed_attempt_only(self, post: Mock) -> None:
+        customer = Customer.objects.create(user_id=-1, origin=get_origin())
+        attempt = Payment.objects.create(
+            customer=customer, amount=10, state=Payment.REJECTED
+        )
+        bill = Billing.objects.create(
+            state=Billing.STATE_TERMINATED,
+            plan=self.plan_b,
+            payment={"all": [str(attempt.pk)]},
+        )
+        pk = bill.pk
+        bill.delete()
+        deleted = capture_existing(pk)
+        post.return_value = (
+            200,
+            {"deleted": True, "snapshot_at": deleted.payload["snapshot_at"]},
+        )
+        self.assertIsNone(deliver(deleted))
+        self.assertEqual(post.call_args.args[0]["registration"], "if_present")
+
+    @patch("wlhosted.integrations.snapshots.post_snapshot")
+    def test_merged_customer_acknowledgement(self, post: Mock) -> None:
+        bill = self.create_trial()
+        BillingSyncState.objects.create(pk=bill.pk, customer_id=12)
+        snapshot = capture_existing(bill.pk)
+        post.return_value = (
+            200,
+            {
+                "snapshot_at": snapshot.payload["snapshot_at"],
+                "service_id": 42,
+                "customer_id": 34,
+            },
+        )
+        self.assertEqual(deliver(snapshot), 34)
+        snapshot.refresh_from_db()
+        self.assertEqual(snapshot.customer_id, 34)
+        self.assertEqual(snapshot.acknowledged_at, snapshot.snapshot_at)
 
     @override_settings(
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET
@@ -1473,6 +1556,29 @@ class PaymentTest(TestCase):
             payment.save(update_fields=["extra"])
             with self.assertRaises(CommandError):
                 call_command(*args, "--apply")
+
+    def test_recovery_with_failed_attempt(self) -> None:
+        bill = self.create_trial()
+        customer = Customer.objects.create(user_id=-1, origin=get_origin())
+        rejected = Payment.objects.create(
+            customer=customer, amount=10, state=Payment.REJECTED
+        )
+        paid = Payment.objects.create(
+            customer=customer, amount=10, state=Payment.PROCESSED
+        )
+        bill.billinglog_set.create(
+            event=BillingEvent.PAYMENT, details={"payment_id": str(paid.pk)}
+        )
+        bill.payment = {"all": [str(rejected.pk)], "recurring": str(rejected.pk)}
+        bill.save()
+        reviewed = [(bill.pk, paid.pk, customer.pk)]
+        with self.assertRaises(CommandError):
+            recover(reviewed, apply=True)
+        del bill.payment["recurring"]
+        bill.save()
+        recover(reviewed, apply=True)
+        bill.refresh_from_db()
+        self.assertEqual(bill.payment["all"], [str(rejected.pk), str(paid.pk)])
 
     def test_cutover_malformed_history(self) -> None:
         bill = self.create_trial()

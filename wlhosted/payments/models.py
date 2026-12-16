@@ -235,6 +235,7 @@ class Payment(models.Model):
     REJECTED = 3
     ACCEPTED = 4
     PROCESSED = 5
+    CANCELLED = 6
 
     CURRENCY_EUR = 0
     CURRENCY_BTC = 1
@@ -269,6 +270,7 @@ class Payment(models.Model):
             (REJECTED, pgettext_lazy("Payment state", "Payment rejected")),
             (ACCEPTED, pgettext_lazy("Payment state", "Payment accepted")),
             (PROCESSED, pgettext_lazy("Payment state", "Payment processed")),
+            (CANCELLED, pgettext_lazy("Payment state", "Cancelled")),
         ],
         db_index=True,
         default=NEW,

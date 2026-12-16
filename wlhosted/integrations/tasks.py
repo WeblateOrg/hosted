@@ -35,7 +35,10 @@ from weblate.billing.models import Billing, BillingEvent
 from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
-from wlhosted.integrations.billing_evidence import billing_registration, payment_events
+from wlhosted.integrations.billing_evidence import (
+    billing_registration,
+    deferred_candidates,
+)
 from wlhosted.integrations.models import (
     BillingSyncState,
     handle_received_payment,
@@ -253,16 +256,14 @@ def sync_hosted_billing(billing_id: int | list[int]) -> None:
             pk__in=ids, customer_id__isnull=False
         ).values_list("pk", flat=True)
     )
-    candidates = [
-        billing.pk
-        for billing in Billing.objects.filter(
-            pk__in=set(ids) - linked,
-            payment_mode=Billing.PaymentMode.LOCAL,
+    candidates = deferred_candidates(
+        list(
+            Billing.objects.filter(
+                pk__in=set(ids) - linked,
+                payment_mode=Billing.PaymentMode.LOCAL,
+            ).select_related("plan")
         )
-        .select_related("plan")
-        .prefetch_related("invoice_set", payment_events())
-        if billing_registration(billing) == "checkout"
-    ]
+    )
     evidence = lookup_billings(candidates) if candidates else {}
     for pk in ids:
         # An unfinished attempt cannot establish a payer. Settlement will resync.

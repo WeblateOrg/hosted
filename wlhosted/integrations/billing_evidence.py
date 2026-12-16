@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from itertools import batched
 from typing import Any
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, prefetch_related_objects
 from weblate.billing.models import Billing, BillingEvent, BillingLog
 
 from wlhosted.integrations.models import normalize_payment_pk
+from wlhosted.payments.models import Payment
 
 
 def payment_events() -> Prefetch:
@@ -81,13 +83,67 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
     }
 
 
+def failed_references(keys: set[str]) -> set[str]:
+    """Only final failed attempts can be discounted. Unknown UUIDs still count."""
+    return {
+        str(pk)
+        for batch in batched(sorted(keys), 400)
+        for pk in Payment.objects.filter(
+            pk__in=batch, state__in=(Payment.REJECTED, Payment.CANCELLED)
+        )
+        .order_by()
+        .values_list("pk", flat=True)
+    }
+
+
+def required_references(
+    references: dict[str, list[str]], failed: set[str], *, terminated: bool
+) -> set[str]:
+    """Retain unresolved references and all current renewal pointers."""
+    return {
+        key
+        for key, sources in references.items()
+        if key not in failed or (not terminated and "billing.recurring" in sources)
+    }
+
+
+def registration_mode(
+    billing: Billing, evidence: dict[str, Any], failed: set[str]
+) -> str:
+    if evidence["paid_history"] or evidence["invalid_sources"]:
+        return "existing"
+    if required_references(
+        evidence["references"],
+        failed,
+        terminated=billing.state == Billing.STATE_TERMINATED,
+    ):
+        return "existing"
+    if billing.state == Billing.STATE_ACTIVE and not billing.is_libre:
+        return "create"
+    return "checkout"
+
+
 def billing_registration(billing: Billing) -> str:
     """Return the permitted initial registration for this billing."""
-    if billing.payment_mode != Billing.PaymentMode.LOCAL or (
-        billing.state == Billing.STATE_ACTIVE and not billing.is_libre
-    ):
+    if billing.payment_mode != Billing.PaymentMode.LOCAL:
         return "create"
     evidence = billing_evidence(billing)
-    if any(evidence[key] for key in ("paid_history", "references", "invalid_sources")):
-        return "existing"
-    return "checkout"
+    return registration_mode(
+        billing, evidence, failed_references(set(evidence["references"]))
+    )
+
+
+def deferred_candidates(billings: list[Billing]) -> list[int]:
+    candidates = [
+        billing
+        for billing in billings
+        if billing.state != Billing.STATE_ACTIVE or billing.is_libre
+    ]
+    prefetch_related_objects(candidates, "invoice_set", payment_events())
+    rows = [(billing, billing_evidence(billing)) for billing in candidates]
+    failed = failed_references({key for _, row in rows for key in row["references"]})
+    return [
+        billing.pk
+        for billing, row in rows
+        if registration_mode(billing, row, failed) == "checkout"
+    ]

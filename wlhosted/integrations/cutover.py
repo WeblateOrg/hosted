@@ -14,7 +14,12 @@ from django.db.models import Q
 from django.utils import timezone
 from weblate.billing.models import Billing
 
-from wlhosted.integrations.billing_evidence import billing_evidence, payment_events
+from wlhosted.integrations.billing_evidence import (
+    billing_evidence,
+    failed_references,
+    payment_events,
+    required_references,
+)
 from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
@@ -138,9 +143,13 @@ def validate_recovery(
     row: dict[str, Any],
     claims: dict[str, set[int]],
 ) -> None:
+    failed = failed_references(set(row["references"]))
+    required = required_references(
+        row["references"], failed, terminated=row["terminated"]
+    )
     explicit = {
         pk,
-        *(normalize_payment_pk(value) for value in row["references"]),
+        *(normalize_payment_pk(value) for value in required),
         *(normalize_payment_pk(value) for value in row["received"]),
     }
     processed = Payment.objects.filter(state=Payment.PROCESSED)
@@ -205,6 +214,7 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
         for reference in {*row["references"], *row["received"]}:
             claims[reference].add(billing.pk)
         if billing.pk in selected:
+            row["terminated"] = billing.state == Billing.STATE_TERMINATED
             evidence[billing.pk] = row
     messages = []
     for billing_id, pk, payer in pairs:

@@ -18,7 +18,10 @@ from weblate.trans.models import Component
 from weblate.utils.requests import fetch_url
 from weblate.utils.version import VERSION
 
-from wlhosted.integrations.billing_evidence import billing_registration
+from wlhosted.integrations.billing_evidence import (
+    billing_registration,
+    failed_references,
+)
 from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
@@ -189,10 +192,11 @@ def delivery_payload(state: BillingSyncState, *, checkout: bool) -> dict[str, ob
         payload["registration"] = "create" if checkout else "existing"
     if state.deleted:
         payload["deleted"] = True
+        references = set(state.payload["payment_ids"])
         if (
             not state.customer_id
-            and not payload["payment_ids"]
             and state.payload.get("registration") != "existing"
+            and references == failed_references(references)
         ):
             payload["registration"] = "if_present"
         else:

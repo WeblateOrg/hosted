@@ -71,6 +71,14 @@ audit the inventory.
    to distinguish duplicate customer records from payments by different customers.
    Wait until checkout is paused before merging confirmed duplicates in CRM.
 
+   Deploy the website payment classification changes before updating Hosted.
+   The inventory retains rejected and cancelled attempts for diagnosis.
+   These attempts alone do not establish a payer or prevent deferral.
+   Investigate a failed payment recorded as successful, a positive invoice
+   without a recoverable payer, or an unusable recurring pointer on a
+   nonterminated billing before cutover. Check the original payment and
+   recurring links in the website reconciliation report before editing history.
+
    The inventory labels each UUID by its source:
    billing history, the recurring pointer, or an invoice. The website also checks
    processed billing tags and recurring-payment links. If a successful Hosted
@@ -144,6 +152,22 @@ rerun synchronization for that billing. Hosted immediately resends the operation
 snapshot with empty payment references so administrator removals can proceed.
 Daily reconciliation refreshes usage and permissions and retries durable deletion
 snapshots. Preserve the integrations sync table across deploys.
+
+Before merging a former Hosted customer into a Dedicated or Support customer,
+run ``weblate sync_hosted_billings BILLING_ID`` for each affected billing.
+Wait for delivery and export a fresh inventory. Confirm that each billing is
+terminated, its ``customer_id`` identifies the source customer, and
+``acknowledged_at`` matches the new ``snapshot_at``. Resolve any discrepancy
+before merging. Keep the Dedicated or Support customer as the destination.
+Only its owners and invitations survive.
+
+After the merge, repeat synchronization and the acknowledgement check for
+each transferred service. Verify the destination customer ID in the fresh
+inventory. If a migrated billing becomes active or starts a trial, review
+``migration_reactivated`` with the website operator before enabling checkout.
+Confirm the customer's intent, payer origin and access to all related
+services. Correct unintended reactivations in Hosted. Keep website ownership
+in place until the review is complete and rerun verification after resolution.
 
 Hosted processes payments and recurrence. Before CRM staff issue a Hosted
 renewal invoice, verify its EUR amount, period and plan and confirm the linked
