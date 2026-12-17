@@ -360,3 +360,89 @@ financial evidence. Clearing the flag alone does not grant hosting time.
 Keep the Hosted queued-removal guard until every worker runs a Weblate core
 release that rechecks external removal deadlines under lock and the minimum
 supported core version includes that fix.
+
+Subscription reconstruction export
+----------------------------------
+
+While Hosted still manages billing, export its historical evidence for the
+website subscription reconstruction command. Run either command on Hosted
+and protect the output as financial data.
+
+.. code-block:: console
+
+   weblate hosted_cutover subscriptions > hosted-subscriptions.json
+   weblate hosted_cutover subscriptions 42 57 > selected-subscriptions.json
+
+Without IDs the command exports all existing billings, including terminated,
+Libre and trial billings. Selected IDs are deduplicated and sorted. An unknown
+ID fails the command before output begins. Use only a successfully completed
+export because the command streams one JSON document to standard output.
+
+This read-only export uses the Hosted database alone. It does not send
+snapshots, contact the website or change billing authority. Continue routine
+snapshot synchronization separately. The version 3 cutover inventory remains
+the input for audit and verification, including deleted billing records.
+
+Version 1 format
+~~~~~~~~~~~~~~~~
+
+The JSON object contains ``version`` (1), ``generated_at``,
+``time_zone``, ``snapshots_enabled``, ``plans`` and ``billings``. The website
+uses Hosted's Django ``TIME_ZONE`` for invoice calendar boundaries. Generate
+a fresh export if the file lacks ``time_zone``. The ``plans`` object maps
+decimal Hosted plan ID strings to slugs, including unpublished plans. The
+website uses it to interpret historical Hosted plan IDs in payment metadata.
+Keep unknown IDs for manual review. A billing's current plan cannot establish
+the plan used for a past purchase.
+
+Each entry in ``billings`` contains the following evidence.
+
+* ``id``, ``workspace_id``, ``plan_id``, ``plan`` (slug), ``state``,
+  ``payment_mode``, ``is_libre``, the stored ``paid`` flag and nullable
+  ``expiry`` and ``removal`` timestamps describe the current billing.
+* ``customer_id``, ``snapshot_at`` and ``acknowledged_at`` come from the
+  Hosted synchronization record and can be null. All timestamps use ISO 8601
+  with a UTC offset. Before applying reconstruction, compare the export time
+  and acknowledged snapshot with the website's latest service snapshot.
+  Investigate missing or mismatched acknowledgements and regenerate stale
+  exports after synchronization.
+* ``recurring_payment`` is the current payment UUID or null. ``references``
+  maps normalized UUIDs to lists of sources such as ``billing.all``,
+  ``billing.recurring``, ``invoice:123`` and ``event:456``. ``received``
+  lists UUIDs from receipt events. A reference alone can indicate an attempt
+  or cancellation. ``invalid_sources`` identifies malformed evidence and
+  ``unresolved_sources`` identifies invoices or payment events without a
+  usable reference. The website resolves UUIDs against its payments database
+  and checks payment status, ownership and missing records. A missing
+  recurring key is normal. A present key with an empty, null or otherwise
+  invalid value adds ``billing.recurring`` to ``invalid_sources``.
+* ``inactive_recurring_notification`` and ``inactive_recurring_disable`` are
+  nullable timestamps for the inactivity notice and planned cancellation.
+  The recurring UUID can remain present until the deadline. Reconcile any
+  pending cancellation before transferring renewal authority.
+* ``invoices`` contains every local invoice ordered by ``start``, ``end``
+  and ``id``. Each includes ``payment`` (UUID or null), ``ref``, ``amount``
+  and ``currency``. Both dates are **inclusive** calendar dates in
+  ``YYYY-MM-DD`` form. For example, 2024-02-01 through 2024-02-29 covers
+  all of February. Only the website should convert to an exclusive end,
+  if needed, by adding one day. Gaps remain gaps.
+* ``events`` is ordered by ``timestamp`` and local ``id``. Each entry has
+  an ``event`` name and, when recorded, ``payment_id``, ``plan_id``,
+  ``old_plan_id``, ``new_plan_id``, ``period``, ``automatic``, ``outcome``
+  and ``review_required``. Period codes are ``m`` (monthly), ``q``
+  (quarterly), ``b`` (six months) and ``y`` (yearly). Payment, plan change,
+  termination and recurring disablement events retain their original order.
+  Hosted does not always record reactivation explicitly. A later receipt
+  alone does not establish reactivation or a new invoice period.
+
+When reviewing the event history, account for these transitions.
+
+* A ``merged`` event records ``source_billing_id`` and ``target_billing_id``
+  when available. Follow the sequence of merges when payment metadata
+  references an earlier billing. Invoices, references and logs move to the
+  destination. Billing names are omitted.
+* ``inactive_recurring_scheduled``, ``inactive_recurring_cleared`` and
+  ``disabled_recurring`` preserve ``notification`` and ``planned_disable``
+  timestamps when recorded. Clearing a schedule leaves renewal enabled.
+* ``automatic_termination`` identifies the final billing termination marker
+  from the removal task. Individual project removals are excluded.
