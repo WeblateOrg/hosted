@@ -12,18 +12,21 @@ from uuid import UUID
 from django.core.management.base import BaseCommand, CommandError
 
 from wlhosted.integrations.cutover import inventory, recover
+from wlhosted.integrations.subscriptions import subscription_export
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
 
 
 class Command(BaseCommand):
-    help = "Inventory Hosted billing cutover evidence or recover reviewed payment references."
+    help = "Inventory Hosted billings, export subscription evidence or recover payment references."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         modes = parser.add_subparsers(dest="mode", required=True)
         report = modes.add_parser("inventory")
         report.add_argument("--format", choices=("text", "json"), default="text")
+        subscriptions = modes.add_parser("subscriptions")
+        subscriptions.add_argument("billing_ids", type=int, nargs="*")
         repair = modes.add_parser("recover")
         repair.add_argument("--reviewed", required=True, type=Path)
         repair.add_argument("--apply", action="store_true")
@@ -32,10 +35,15 @@ class Command(BaseCommand):
         self,
         *args: str,
         mode: str,
+        billing_ids: list[int] | None = None,
         reviewed: Path | None = None,
         apply: bool = False,
         **options: object,
     ) -> None:
+        if mode == "subscriptions":
+            for chunk in subscription_export(billing_ids or []):
+                self.stdout.write(chunk)
+            return
         if mode == "recover":
             if reviewed is None:
                 raise CommandError("--reviewed is required.")

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
@@ -30,11 +31,13 @@ from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from uuid import UUID
 
 
-def inventory() -> dict[str, Any]:
-    # Keep billings, their expected owners and durable acknowledgements at one point in time.
+@contextmanager
+def consistent_read() -> Iterator[None]:
+    """Read Hosted billing records and acknowledgements at one point in time."""
     outermost = not connection.in_atomic_block
     with transaction.atomic():
         if outermost and connection.vendor == "postgresql":
@@ -42,7 +45,20 @@ def inventory() -> dict[str, Any]:
                 cursor.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
+        yield
+
+
+def inventory() -> dict[str, Any]:
+    with consistent_read():
         return collect_inventory()
+
+
+def billing_state(billing: Billing) -> str:
+    return {
+        Billing.STATE_ACTIVE: "active",
+        Billing.STATE_TRIAL: "trial",
+        Billing.STATE_TERMINATED: "terminated",
+    }[billing.state]
 
 
 def collect_inventory() -> dict[str, Any]:
@@ -58,11 +74,7 @@ def collect_inventory() -> dict[str, Any]:
         row = billing_evidence(billing)
         row.update(
             administrators=sorted(str(user.pk) for user in get_billing_owners(billing)),
-            state={
-                Billing.STATE_ACTIVE: "active",
-                Billing.STATE_TRIAL: "trial",
-                Billing.STATE_TERMINATED: "terminated",
-            }[billing.state],
+            state=billing_state(billing),
             active_libre=billing.state == Billing.STATE_ACTIVE and billing.is_libre,
             payment_mode=billing.payment_mode,
             terminated=billing.state == Billing.STATE_TERMINATED,

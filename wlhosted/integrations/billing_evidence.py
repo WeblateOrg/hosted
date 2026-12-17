@@ -31,9 +31,12 @@ def event_payment_reference(event: BillingLog) -> object:
     return None
 
 
-def billing_evidence(billing: Billing) -> dict[str, Any]:
+def billing_references(
+    billing: Billing,
+    *,
+    include_empty_recurring: bool = False,
+) -> tuple[dict[str, list[str]], list[str], bool]:
     sources: dict[str, list[str]] = defaultdict(list)
-    events: set[str] = set()
     invalid: list[str] = []
 
     def record(value: object, source: str) -> None:
@@ -50,8 +53,8 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
                 record(value, "billing.all")
         else:
             invalid.append("billing.all")
-        if value := history.get("recurring"):
-            record(value, "billing.recurring")
+        if "recurring" in history and (include_empty_recurring or history["recurring"]):
+            record(history["recurring"], "billing.recurring")
     else:
         invalid.append("billing.payment")
     paid_history = False
@@ -64,6 +67,12 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
                 else None,
                 f"invoice:{invoice.pk}",
             )
+    return dict(sources), invalid, paid_history
+
+
+def billing_evidence(billing: Billing) -> dict[str, Any]:
+    sources, invalid, paid_history = billing_references(billing)
+    events: set[str] = set()
     logs = getattr(billing, "payment_events", None)
     if logs is None:
         logs = billing.billinglog_set.filter(event=BillingEvent.PAYMENT)
@@ -76,7 +85,7 @@ def billing_evidence(billing: Billing) -> dict[str, Any]:
             invalid.append(f"event:{event.pk}")
     return {
         "id": billing.pk,
-        "references": dict(sources),
+        "references": sources,
         "received": sorted(events),
         "invalid_sources": sorted(set(invalid)),
         "paid_history": paid_history,
