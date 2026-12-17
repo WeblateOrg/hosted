@@ -102,7 +102,8 @@ audit the inventory.
    already in flight, then repeat the inventory and audit. Leave ``PAYMENT_ENABLED``
    at its deployed value. Payment returns, settlement and automatic recurrence
    continue. Finish open checkouts, reconcile pending provider attempts, wait
-   for accepted payments to settle, and review outstanding website invoices.
+   for ordinary accepted payments to settle, and review outstanding website
+   invoices. Manually reconcile payments marked for review before cutover.
    Configure the same reviewed ``PAYMENT_LEGACY_PAYMENT_IDS`` on both applications
    for outstanding legacy payments that must retain access; remove them after
    settlement. Hosted checks the signed-in original payer on return. A listed
@@ -208,3 +209,154 @@ sign-in, and running synchronization workers.
 * Settle a CRM-issued renewal and verify Hosted extends the paid period once.
 * Run a scheduled repeat without a browser session and verify Hosted settles it.
 * Complete an inventoried legacy payment as the original payer during cutover.
+
+Website-managed billing entitlements
+------------------------------------
+
+Hosted accepts complete commercial entitlement snapshots at
+``POST /hosted/api/entitlements/``. The website owns the subscription and
+purchased period. Hosted enforces the local plan and handles grace and removal.
+This endpoint does not create billings, plans, customers, payments or invoices.
+
+Sign the following JSON object with Django and send the resulting string as
+the ``payload`` form field over HTTPS. Both deployments must share
+``PAYMENT_SECRET`` and synchronized clocks. Signatures expire after five minutes.
+
+.. code-block:: json
+
+   {
+     "version": 1,
+     "billing": 42,
+     "service": 123,
+     "subscription": 456,
+     "revision": 17,
+     "plan": "40k",
+     "state": "active",
+     "paid_until": "2027-01-15T00:00:00Z"
+   }
+
+.. code-block:: python
+
+   from django.conf import settings
+   from django.core import signing
+
+   form = {
+       "payload": signing.dumps(
+           snapshot,
+           key=settings.PAYMENT_SECRET,
+           salt="weblate.hosted.entitlement",
+       )
+   }
+
+Version 1 requires exactly these fields. Identifiers and revisions are positive
+integers. Use the existing Hosted billing primary key and the canonical slug
+of a paid plan. Free plans bypass payment expiry in Weblate core.
+The first accepted snapshot binds the billing to the website service. Replacing
+the subscription within that service continues the billing's revision sequence.
+Increase the revision for every change. Gaps are allowed.
+
+For ``active`` and ``expired``, supply the purchased end excluding grace in
+``paid_until``. Use an ISO 8601 timestamp with a date, time, optional fractional
+seconds (up to six digits) and either ``Z`` or a numeric offset such as ``+01:00``.
+Both states use the active Hosted lifecycle. Core calculates paid status
+from the timestamp and its configured grace period. Normal removal scheduling
+continues after grace. A paid renewal cancels pending removal.
+
+Send JSON ``null`` for ``paid_until`` on ``terminated`` so no purchased time or
+grace remains available. Explicit termination marks the billing
+terminated and clears pending removal without deleting projects. A newer
+active entitlement can reactivate the billing. Hosted workers recheck the
+removal deadline under lock before processing queued billing removals.
+Entitlements cannot undo project deletions already dispatched by a worker.
+
+Responses and retries
+~~~~~~~~~~~~~~~~~~~~~
+
+HTTP 200 returns the applied identifiers and status.
+
+.. code-block:: json
+
+   {"billing": 42, "service": 123, "revision": 17, "status": "applied"}
+
+An identical replay returns ``"status": "unchanged"`` without writing data
+when the billing still matches the entitlement. Hosted verifies external
+payment mode, paid plan slug, purchased end and lifecycle. Normal expiry,
+grace, scheduled removal and completed removal after grace are allowed.
+For a lost acknowledgement, sign the same snapshot again. JSON key order
+does not matter. Preserve all values, including the timestamp representation.
+
+Errors include ``error`` and ``retryable``. Conflicts include ``current_revision``.
+
+.. code-block:: json
+
+   {"error": "stale_revision", "retryable": false, "current_revision": 18}
+
+* HTTP 400 reports ``invalid_payload``, ``unsupported_version``,
+  ``invalid_state``, ``invalid_paid_until`` or ``free_plan``.
+* HTTP 403 reports ``invalid_signature`` for missing, invalid or expired signatures.
+* HTTP 404 reports ``unknown_billing`` (including deleted billings) or
+  ``unknown_plan``.
+* HTTP 405 reports ``method_not_allowed`` for non-POST requests.
+* HTTP 409 reports ``stale_revision`` for older snapshots,
+  ``revision_conflict`` for different content at the current revision,
+  ``service_conflict`` for attempted reassignment at a higher revision or
+  ``entitlement_drift`` when replay detects a changed billing. This includes
+  a renamed plan slug. The website reports drift as ``revision_conflict``
+  and blocks publication. Compare the stored snapshot and actual billing
+  with the website record before clearing the block. Replaying a revision
+  never repairs drift. A newer valid revision applies the complete snapshot.
+* HTTP 503 reports ``entitlements_disabled``, ``not_configured`` (missing secret)
+  or ``application_failed``. These failures are retryable. Back off and sign
+  again after recovery. Failed transactions leave the previous revision intact.
+
+Do not automatically retry HTTP 4xx responses. Discard stale snapshots, resolve
+conflicts and correct invalid data or signing configuration before resending.
+
+Rollout
+~~~~~~~
+
+**Use test billings only.** Production conversion must wait for website
+checkout, manual renewals and recurring payments. The website still redirects
+checkout to Hosted and skips automatic renewals for these services. Keep
+publication disabled in production.
+
+#. Deploy the integrations migration on the default database and update all
+   Hosted processes. Leave ``PAYMENT_ENTITLEMENT_ENABLED=False`` (the default).
+   This switch is independent of ``PAYMENT_SNAPSHOT_ENABLED``.
+#. Verify the website service mapping, local plan slugs, shared secret and
+   clocks. Review outstanding purchases and renewals for the selected billings.
+   Hosted blocks new purchases, payment resumption and automatic renewals for
+   external billings even when delivery is disabled. Local billings and new
+   customers can continue checking out without a global checkout pause.
+   Owners retain access to historical payments and invoices.
+#. Enable ``PAYMENT_ENTITLEMENT_ENABLED`` on Hosted web instances. Deliver a
+   first snapshot for a test billing and verify its external payment mode,
+   plan, paid status and revision. Replay it and verify ``unchanged`` before
+   expanding delivery. Monitor conflicts and retryable failures.
+#. Only accepted snapshots convert billings. Hosted recurring payment runs
+   skip external billings. To pause delivery, disable the switch. Existing
+   external billings remain external and their paid periods continue to age.
+   Preserve the entitlement state table and resume with the latest snapshots.
+
+Late Hosted payments
+~~~~~~~~~~~~~~~~~~~~
+
+A payment started before conversion can still settle through the payment
+provider. Hosted leaves it ``ACCEPTED`` and sets
+``Payment.extra["hosted_reconciliation_required"]`` to ``true``. The customer
+sees a review message. Neither the return page nor the periodic worker will
+apply the payment to the billing, create an invoice or retry settlement.
+
+Run ``weblate hosted_cutover inventory --format=json`` and filter
+``outstanding`` for ``reconciliation_required: true``. This boolean reports
+the review flag for each payment. Older version 3 exports omit the field.
+An unflagged accepted payment may still be awaiting Hosted processing.
+The text inventory also shows whether reconciliation is required.
+Match the payment and billing IDs from the warning to the payment record and
+verify the review flag. Reconcile the purchase with the website subscription
+and provider records before resolving the payment manually. Retain the
+financial evidence. Clearing the flag alone does not grant hosting time.
+
+Keep the Hosted queued-removal guard until every worker runs a Weblate core
+release that rechecks external removal deadlines under lock and the minimum
+supported core version includes that fix.

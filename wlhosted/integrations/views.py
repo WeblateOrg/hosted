@@ -18,6 +18,7 @@
 #
 from __future__ import annotations
 
+import logging
 import re
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -46,6 +47,11 @@ from weblate.billing.models import Billing, Plan
 from weblate.utils import messages
 from weblate.utils.views import show_form_errors
 
+from wlhosted.integrations.entitlements import (
+    ENTITLEMENT_SALT,
+    EntitlementError,
+    apply_entitlement,
+)
 from wlhosted.integrations.forms import (
     BillingForm,
     ChooseBillingForm,
@@ -59,6 +65,7 @@ from wlhosted.integrations.models import (
     legacy_payment,
     log_rejected_payment,
     matches_billing_customer,
+    purchasable_billings,
 )
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
@@ -86,7 +93,7 @@ def can_access_payment(user: User, payment: Payment) -> bool:
 
 def get_default_billing(user: User) -> Billing | None:
     """Get trial billing for user to be upgraded."""
-    billings = checkout_billings(user).filter(state=Billing.STATE_TRIAL)
+    billings = purchasable_billings(user).filter(state=Billing.STATE_TRIAL)
     if billings.count() == 1:
         return billings[0]
     return None
@@ -162,7 +169,13 @@ def ensure_hosted_user(request, email: str, full_name: str) -> tuple[User, bool]
     raise BadRequest("Could not create hosted user")
 
 
-def get_signed_payload(request, salt: str) -> dict:
+class InvalidSignatureError(BadRequest):
+    pass
+
+
+def get_signed_payload(
+    request, salt: str, *, fallback_keys: list[str | bytes] | None = None
+) -> dict:
     if not settings.PAYMENT_SECRET:
         raise BadRequest("Integrations API is disabled")
 
@@ -170,14 +183,66 @@ def get_signed_payload(request, salt: str) -> dict:
         payload = loads(
             request.POST.get("payload", ""),
             key=settings.PAYMENT_SECRET,
+            fallback_keys=fallback_keys,
             max_age=300,
             salt=salt,
         )
     except (BadSignature, SignatureExpired) as error:
-        raise BadRequest("Invalid signature") from error
+        raise InvalidSignatureError("Invalid signature") from error
+    except ValueError as error:
+        raise BadRequest("Invalid payload") from error
     if not isinstance(payload, dict):
         raise BadRequest("Invalid payload")
     return payload
+
+
+def entitlement_error(
+    code: str, status: int, revision: int | None = None
+) -> JsonResponse:
+    body: dict[str, object] = {"error": code, "retryable": status >= 500}
+    if revision is not None:
+        body["current_revision"] = revision
+    return JsonResponse(body, status=status)
+
+
+@csrf_exempt
+@never_cache
+def api_entitlements(request) -> JsonResponse:
+    if request.method != "POST":
+        response = entitlement_error("method_not_allowed", 405)
+        response["Allow"] = "POST"
+        return response
+    if not settings.PAYMENT_ENTITLEMENT_ENABLED:
+        return entitlement_error("entitlements_disabled", 503)
+    if not settings.PAYMENT_SECRET:
+        return entitlement_error("not_configured", 503)
+    return receive_entitlement(request)
+
+
+def receive_entitlement(request) -> JsonResponse:
+    try:
+        # Django's SECRET_KEY_FALLBACKS are unrelated to the payment secret.
+        payload = get_signed_payload(request, ENTITLEMENT_SALT, fallback_keys=[])
+    except InvalidSignatureError:
+        return entitlement_error("invalid_signature", 403)
+    except BadRequest:
+        return entitlement_error("invalid_payload", 400)
+
+    try:
+        status = apply_entitlement(payload)
+    except EntitlementError as error:
+        return entitlement_error(error.code, error.status, error.revision)
+    except Exception:
+        logging.getLogger(__name__).exception("Failed to apply Hosted entitlement")
+        return entitlement_error("application_failed", 503)
+    return JsonResponse(
+        {
+            "billing": payload["billing"],
+            "service": payload["service"],
+            "revision": payload["revision"],
+            "status": status,
+        }
+    )
 
 
 @csrf_exempt
@@ -262,7 +327,7 @@ class CreateBillingView(FormView):
 
     def get_form_kwargs(self):
         result = super().get_form_kwargs()
-        if "do" in self.request.GET:
+        if self.request.method == "GET" and "do" in self.request.GET:
             result["data"] = self.request.GET
         result["user"] = self.request.user
         return result
@@ -282,13 +347,21 @@ class CreateBillingView(FormView):
         if payment.state in (Payment.ACCEPTED, Payment.PROCESSED):
             if payment.state == Payment.ACCEPTED:
                 handle_received_payment(payment)
-
-            messages.success(
-                request, _("Thank you for purchasing a hosting plan, it is now active.")
-            )
+            if payment.extra.get("hosted_reconciliation_required"):
+                messages.info(
+                    request,
+                    _(
+                        "Your payment was received and needs review. Your hosting plan has not changed."
+                    ),
+                )
+            else:
+                messages.success(
+                    request,
+                    _("Thank you for purchasing a hosting plan, it is now active."),
+                )
             return redirect("billing")
 
-        if payment.state in (Payment.PENDING, Payment.PROCESSED):
+        if payment.state == Payment.PENDING:
             messages.info(
                 request,
                 _(
@@ -299,6 +372,16 @@ class CreateBillingView(FormView):
             return redirect("billing")
 
         if payment.state == Payment.NEW:
+            if (
+                "billing" in payment.extra
+                and not purchasable_billings(request.user)
+                .filter(pk=payment.extra["billing"])
+                .exists()
+            ):
+                messages.error(
+                    request, _("This billing is unavailable for local checkout.")
+                )
+                return redirect("billing")
             return HttpResponseRedirect(payment.get_payment_url())
 
         if payment.state == Payment.REJECTED:
@@ -350,24 +433,34 @@ class CreateBillingView(FormView):
         context = super().get_context_data(**kwargs)
         context["checkout_paused"] = settings.PAYMENT_CHECKOUT_PAUSED
         context["plans"] = list(Plan.objects.public(self.request.user))
-        default_billing = get_default_billing(self.request.user)
-        has_billing = checkout_billings(self.request.user).exists()
-        if "billing" in self.request.GET or "plan" in self.request.GET:
-            data = self.request.GET
+        has_billing = purchasable_billings(self.request.user).exists()
+        checkout = context["form"]
+        if checkout.is_bound:
+            # form_invalid already reported the errors. Render a fresh selector
+            # without revalidating the submission or choosing another billing.
+            selection = checkout
+            form = ChooseBillingForm(
+                self.request.user, initial={"billing": checkout.data.get("billing")}
+            )
         else:
-            data = None
-        form = ChooseBillingForm(self.request.user, data)
+            query = self.request.GET
+            data = query if "billing" in query or "plan" in query else None
+            selection = form = ChooseBillingForm(self.request.user, data)
+
+        invalid_billing = "billing" in selection.errors
         context["selected_plan"] = None
-        if form.is_valid():
-            context["billing"] = form.cleaned_data["billing"]
-            context["selected_plan"] = form.cleaned_data["plan"]
-        elif data is None:
-            context["billing"] = default_billing
+        if selection.is_bound:
+            context["billing"] = selection.cleaned_data.get("billing")
+            context["selected_plan"] = selection.cleaned_data.get("plan")
         else:
-            context["billing"] = None
-        # Show billing selection if needed (hide for upgrades and
-        # when user has no billing plan)
-        if has_billing and "upgrade" not in self.request.GET:
+            context["billing"] = get_default_billing(self.request.user)
+        if invalid_billing:
+            context["plans"] = []
+            if not checkout.is_bound:
+                messages.error(
+                    self.request, _("This billing is unavailable for local checkout.")
+                )
+        if has_billing and (invalid_billing or "upgrade" not in self.request.GET):
             context["choose_billing"] = form
         if context["billing"]:
             for plan in context["plans"]:
