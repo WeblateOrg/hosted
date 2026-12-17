@@ -1500,6 +1500,29 @@ class PaymentTest(TestCase):
                 self.fail("Expected a billing notification with an HTML alternative")
             self.assertIn(action, str(message.alternatives[0][0]))
 
+    def test_cutover_inventory_reconciliation(self) -> None:
+        customer = Customer.objects.create(origin=get_origin(), user_id=-1)
+        for state in (Payment.PENDING, Payment.ACCEPTED):
+            Payment.objects.create(customer=customer, amount=10, state=state)
+        flagged = Payment.objects.create(
+            customer=customer,
+            amount=10,
+            state=Payment.ACCEPTED,
+            extra={"billing": 42, "hosted_reconciliation_required": True},
+        )
+        output = StringIO()
+        call_command("hosted_cutover", "inventory", "--format=json", stdout=output)
+        rows = json.loads(output.getvalue())["outstanding"]
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertIs(
+                row["reconciliation_required"], row["payment"] == str(flagged.pk)
+            )
+        output = StringIO()
+        call_command("hosted_cutover", "inventory", stdout=output)
+        self.assertIn("reconciliation required: True", output.getvalue())
+        self.assertIn("reconciliation required: False", output.getvalue())
+
     def test_cutover_inventory_and_recovery(self) -> None:
         bill = self.create_trial()
         self.create_payment()
@@ -1513,6 +1536,7 @@ class PaymentTest(TestCase):
         self.assertEqual(data["outstanding"][0]["payment"], str(payment.pk))
         self.assertIsNone(data["outstanding"][0]["billing"])
         self.assertTrue(data["outstanding"][0]["legacy_candidate"])
+        self.assertIs(data["outstanding"][0]["reconciliation_required"], False)
         text = StringIO()
         call_command("hosted_cutover", "inventory", stdout=text)
         self.assertIn(

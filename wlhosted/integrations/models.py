@@ -88,6 +88,10 @@ def checkout_billings(user: User) -> models.QuerySet[Billing]:
     ).order_by("state")
 
 
+def purchasable_billings(user: User) -> models.QuerySet[Billing]:
+    return checkout_billings(user).filter(payment_mode=Billing.PaymentMode.LOCAL)
+
+
 def normalize_payment_pk(value: object) -> uuid.UUID | None:
     try:
         return uuid.UUID(str(value))
@@ -317,6 +321,27 @@ def record_billing_payment(billing: Billing, payment: Payment) -> None:
     billing.payment.setdefault("all", []).append(payment.pk)
 
 
+def lock_local_payment_billing(payment: Payment) -> Billing | None:
+    billing = (
+        Billing.objects.select_for_update().filter(pk=payment.extra["billing"]).first()
+    )
+    if billing is None:
+        logging.getLogger(__name__).error(
+            "Missing billing for Hosted payment %s", payment.pk
+        )
+        return None
+    if billing.payment_mode == Billing.PaymentMode.EXTERNAL:
+        payment.extra = {**payment.extra, "hosted_reconciliation_required": True}
+        payment.save(update_fields=["extra"])
+        logging.getLogger(__name__).warning(
+            "Review payment %s received for externally managed billing %s",
+            payment.pk,
+            billing.pk,
+        )
+        return None
+    return billing
+
+
 @transaction.atomic
 @transaction.atomic(using="payments_db")
 def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0912
@@ -325,23 +350,21 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
             "Customer mismatch for Hosted payment %s", payment.pk
         )
         return None
+    if payment.extra.get("hosted_reconciliation_required"):
+        return None
+    billing = None
+    if "billing" in payment.extra:
+        billing = lock_local_payment_billing(payment)
+        if billing is None:
+            return None
+
     plan: Plan | None = None
     if plan_id := payment.extra.get("plan"):
         # Needed for new payments only
         plan = Plan.objects.get(pk=plan_id)
     plan_change_details = {}
     late_renewal = False
-    if "billing" in payment.extra:
-        billing = (
-            Billing.objects.select_for_update()
-            .filter(pk=payment.extra["billing"])
-            .first()
-        )
-        if billing is None:
-            logging.getLogger(__name__).error(
-                "Missing billing for Hosted payment %s", payment.pk
-            )
-            return None
+    if billing is not None:
         late_renewal = bool(payment.repeat_id) and billing.is_terminated
         if late_renewal:
             logging.getLogger(__name__).warning(
@@ -413,12 +436,26 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
 class HostedConf(AppConf):
     CHECKOUT_PAUSED = False
     SNAPSHOT_ENABLED = False
+    ENTITLEMENT_ENABLED = False
     LEGACY_PAYMENT_IDS = ()
     REDIRECT_URL = "https://weblate.org/{language}/payment/{uuid}/"
     ENABLED = True
 
     class Meta:
         prefix = "PAYMENT"
+
+
+class BillingEntitlementState(models.Model):
+    # Keep the service binding and revision even after billing deletion.
+    billing_id = models.PositiveIntegerField(primary_key=True)
+    service_id = models.PositiveBigIntegerField()
+    subscription_id = models.PositiveBigIntegerField()
+    revision = models.PositiveBigIntegerField()
+    payload = models.JSONField()
+    applied_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return str(self.pk)
 
 
 class BillingSyncState(models.Model):

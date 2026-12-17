@@ -113,6 +113,10 @@ def collect_inventory() -> dict[str, Any]:
             "state": states_by_id[payment.state],
             "billing": payment.extra.get("billing"),
             "customer": payment.customer_id,
+            "reconciliation_required": payment.extra.get(
+                "hosted_reconciliation_required"
+            )
+            is True,
             "legacy_candidate": payment.customer.user_id > 0
             and not payment.repeat_id
             and not any(

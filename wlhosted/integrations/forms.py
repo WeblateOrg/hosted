@@ -41,7 +41,7 @@ from weblate.utils.validators import validate_fullname
 from wlhosted.integrations.models import (
     BillingSyncState,
     add_billing_owner,
-    checkout_billings,
+    purchasable_billings,
 )
 from wlhosted.integrations.snapshots import SnapshotError, capture, deliver
 from wlhosted.integrations.utils import get_origin
@@ -102,7 +102,7 @@ class ChooseBillingForm(forms.Form):
         super().__init__(*args, **kwargs)
         cast(
             "forms.ModelChoiceField", self.fields["billing"]
-        ).queryset = checkout_billings(user)
+        ).queryset = purchasable_billings(user)
 
 
 class BillingForm(ChooseBillingForm):
@@ -152,8 +152,6 @@ class BillingForm(ChooseBillingForm):
                     "Could not confirm the billing customer. Please retry this billing later."
                 )
             ) from exc
-        if not checkout_billings(user).filter(pk=billing.pk).exists():
-            raise ValidationError(_("You cannot manage this billing."))
         return billing, customer
 
     def create_payment(self, user: User) -> Payment:
@@ -161,9 +159,23 @@ class BillingForm(ChooseBillingForm):
             raise ValidationError(_("New Hosted payments are temporarily paused."))
         if settings.PAYMENT_SNAPSHOT_ENABLED:
             billing, customer = self.resolve_customer(user)
-        with transaction.atomic(using="payments_db"):
+        else:
+            billing = self.cleaned_data["billing"]
+        # Finish remote customer resolution before locking the billing. The
+        # authorization queryset may use DISTINCT, so lock only the outer row.
+        with transaction.atomic(), transaction.atomic(using="payments_db"):
+            if billing is not None:
+                try:
+                    billing = Billing.objects.select_for_update().get(
+                        pk=billing.pk,
+                        pk__in=purchasable_billings(user),
+                        payment_mode=Billing.PaymentMode.LOCAL,
+                    )
+                except Billing.DoesNotExist as error:
+                    raise ValidationError(
+                        _("You cannot purchase this billing plan.")
+                    ) from error
             if not settings.PAYMENT_SNAPSHOT_ENABLED:
-                billing = self.cleaned_data["billing"]
                 customer = Customer.objects.get_or_create(
                     origin=get_origin(),
                     user_id=user.id,

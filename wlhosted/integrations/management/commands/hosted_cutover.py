@@ -69,5 +69,5 @@ class Command(BaseCommand):
             self.stdout.write(f"Billing {row['id']}: {json.dumps(row, sort_keys=True)}")
         for payment in data["outstanding"]:
             self.stdout.write(
-                f"Outstanding {payment['state']} payment {payment['payment']} (billing {payment['billing']}, customer {payment['customer']}, legacy candidate: {payment['legacy_candidate']})"
+                f"Outstanding {payment['state']} payment {payment['payment']} (billing {payment['billing']}, customer {payment['customer']}, legacy candidate: {payment['legacy_candidate']}, reconciliation required: {payment['reconciliation_required']})"
             )

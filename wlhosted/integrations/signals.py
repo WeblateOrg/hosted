@@ -31,8 +31,15 @@ if TYPE_CHECKING:
 
 
 @receiver(post_save, sender=Billing)
-def billing_changed(instance: Billing, raw: bool = False, **kwargs: object) -> None:
-    if not raw:
+def billing_changed(
+    instance: Billing,
+    raw: bool = False,
+    update_fields: frozenset[str] | None = None,
+    **kwargs: object,
+) -> None:
+    # Core adds "paid" to update_fields if the renewal changes payment status.
+    # The purchased end timestamp itself is absent from outgoing snapshots.
+    if not raw and update_fields != {"external_paid_until"}:
         queue_snapshot(instance.pk)
 
 

@@ -32,6 +32,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from weblate.accounts.notifications import send_notification_email
 from weblate.billing.models import Billing, BillingEvent
+from weblate.billing.tasks import remove_single_billing
 from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
@@ -60,6 +61,28 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
+def guard_queued_removal(call):
+    """Recheck the deadline under the same lock as entitlement application."""
+
+    @transaction.atomic
+    def guarded(task, billing_id: int) -> None:
+        billing = Billing.objects.select_for_update().get(pk=billing_id)
+        if billing.payment_mode == Billing.PaymentMode.EXTERNAL and (
+            billing.is_terminated
+            or billing.removal is None
+            or billing.removal > timezone.now()
+        ):
+            return
+        call(task, billing_id)
+
+    return guarded
+
+
+# Weblate 2026.12.2 only rechecks paid active billings. A queued task can
+# otherwise delete projects after termination cancelled the removal deadline.
+remove_single_billing.add_around("__call__", guard_queued_removal)
+
+
 @app.task
 @transaction.atomic(using="payments_db")
 def pending_payments() -> None:
@@ -73,9 +96,14 @@ def pending_payments() -> None:
     )
     for payment in rejected:
         log_rejected_payment(payment)
-    payments = Payment.objects.filter(
-        customer__origin=get_origin(), state=Payment.ACCEPTED
-    ).select_for_update()
+    payments = (
+        Payment.objects.filter(customer__origin=get_origin(), state=Payment.ACCEPTED)
+        .filter(
+            Q(extra__hosted_reconciliation_required=False)
+            | ~Q(extra__has_key="hosted_reconciliation_required")
+        )
+        .select_for_update()
+    )
     for payment in payments:
         handle_received_payment(payment)
 
@@ -103,7 +131,9 @@ def recurring_payments() -> None:
     with transaction.atomic(using="payments_db"):
         cutoff = timezone.now().date() + timedelta(days=1)
         for billing in (
-            Billing.objects.filter(state=Billing.STATE_ACTIVE)
+            Billing.objects.filter(
+                state=Billing.STATE_ACTIVE, payment_mode=Billing.PaymentMode.LOCAL
+            )
             .select_for_update()
             .prefetch()
         ):
