@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-12-14 08:54+0000\n"
+"PO-Revision-Date: 2026-12-18 14:51+0000\n"
 "Last-Translator: Milo Ivir <milotype@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Croatian <https://hosted.weblate.org/projects/weblate/hosted/"
 "hr/>\n"
@@ -47,21 +47,21 @@ msgstr "Stvori novi plan naplate"
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
+"Nije bilo moguće potvrditi primatelja računa. Pokušaj kasnije ponovo s ovom "
+"naplatom."
 
 #: wlhosted/integrations/forms.py:154
 msgid "You cannot manage this billing."
-msgstr ""
+msgstr "Ne možeš upravljati ovom naplatom."
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "Plaćanja su privremeno neaktivna."
+msgstr "Nova Hosted plaćanja su privremeno pauzirana."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
-msgstr "<strong>Kontinuirana</strong> lokalizacija putem interneta"
+msgstr "<strong>Kontinuirana</strong> lokalizacija zasnovana na webu"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:7
 msgid "Sign in here to access our services:"
@@ -176,7 +176,7 @@ msgstr ""
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:6
 msgid "Thank you for the payment, your billing is now paid."
-msgstr "Zahvaljujemo na plaćanju, tvoja naplata je sada plaćena."
+msgstr "Zahvaljujemo na plaćanju, tvoja je naplata sada plaćena."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:8
 msgid "This billing plan covers following projects:"
@@ -228,15 +228,15 @@ msgstr "Kartica za plaćanje"
 
 #: wlhosted/payments/models.py:81
 msgid "PDF + XML"
-msgstr ""
+msgstr "PDF + XML"
 
 #: wlhosted/payments/models.py:82
 msgid "PDF only"
-msgstr ""
+msgstr "Samo PDF"
 
 #: wlhosted/payments/models.py:83
 msgid "XML only"
-msgstr ""
+msgstr "Samo XML"
 
 #: wlhosted/payments/models.py:92
 msgid "European VAT ID"
