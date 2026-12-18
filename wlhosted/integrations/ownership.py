@@ -45,9 +45,7 @@ def ownership(payment: Payment) -> Owner:
             )
         ):
             return Owner.WEBSITE
-    logging.getLogger(__name__).error(
-        "Conflicting payment ownership for %s", payment.pk
-    )
+    logging.getLogger(__name__).error("Conflicting payment ownership")
     return Owner.CONFLICT
 
 

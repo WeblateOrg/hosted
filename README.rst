@@ -348,7 +348,9 @@ Rollout
 
 **Use test billings only.** This procedure tests the receiver alone.
 For manual checkout use the reservation and activation sequence below before
-enabling publication. Keep publication disabled in production until step 07.
+enabling publication. Keep publication disabled in production until website
+automatic renewal and cancellation migration are complete, financial evidence
+has been reviewed, coordinated tests pass and operators approve cutover.
 
 #. Deploy the integrations migration on the default database and update all
    Hosted processes. Leave ``PAYMENT_ENTITLEMENT_ENABLED=False`` (the default).
@@ -382,8 +384,8 @@ Run ``weblate hosted_cutover inventory --format=json`` and filter
 the review flag for each payment. Older version 3 exports omit the field.
 An unflagged accepted payment may still be awaiting Hosted processing.
 The text inventory also shows whether reconciliation is required.
-Match the payment and billing IDs from the warning to the payment record and
-verify the review flag. Reconcile the purchase with the website subscription
+Use the private inventory to identify the payment and billing and verify
+the review flag. Reconcile the purchase with the website subscription
 and provider records before resolving the payment manually. Retain the
 financial evidence. Clearing the flag alone does not grant hosting time.
 

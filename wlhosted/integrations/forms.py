@@ -211,9 +211,9 @@ class BillingForm(ChooseBillingForm):
                 or not purchasable_billings(user).filter(pk=billing.pk).exists()
                 or (
                     settings.PAYMENT_SNAPSHOT_ENABLED
-                    and not BillingSyncState.objects.filter(
-                        pk=billing.pk, customer_id=customer.pk, deleted=False
-                    ).exists()
+                    and not BillingSyncState.objects.select_for_update()
+                    .filter(pk=billing.pk, customer_id=customer.pk, deleted=False)
+                    .exists()
                 )
             ):
                 raise ValidationError(

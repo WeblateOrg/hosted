@@ -124,6 +124,7 @@ def collect_inventory() -> dict[str, Any]:
         if excluded.intersection(row["received"]):
             row["invalid_sources"].append("payment_event")
             row["received"] = sorted(set(row["received"]) - excluded)
+        row["invalid_sources"] = sorted(set(row["invalid_sources"]))
         state = states.get(row["id"])
         row.update(
             customer_id=state.customer_id if state else None,
