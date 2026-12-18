@@ -60,15 +60,13 @@ from wlhosted.integrations.forms import (
 )
 from wlhosted.integrations.models import (
     UserSyncState,
+    can_access_payment,
     checkout_billings,
     get_user_sync_payload,
     handle_received_payment,
-    legacy_payment,
     log_rejected_payment,
-    matches_billing_customer,
     purchasable_billings,
 )
-from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
 
@@ -82,17 +80,6 @@ USER_SYNC_RESPONSE_SALT = "weblate.user-sync-response"
 USER_ENSURE_SALT = "weblate.user-ensure"
 USER_ENSURE_RESPONSE_SALT = "weblate.user-ensure-response"
 USERNAME_ALLOWED_RE = re.compile(r"[^\w.@+-]+")
-
-
-def can_access_payment(user: User, payment: Payment) -> bool:
-    if ownership(payment) != Owner.HOSTED:
-        return False
-    if legacy_payment(payment):
-        return payment.customer.user_id == user.pk
-    return (
-        matches_billing_customer(payment)
-        and checkout_billings(user).filter(pk=payment.extra.get("billing")).exists()
-    )
 
 
 def get_default_billing(user: User) -> Billing | None:
@@ -365,17 +352,13 @@ class CreateBillingView(FormView):
             return self.resume_payment(request, payment)
 
         if payment.state == Payment.REJECTED:
-            with transaction.atomic(using="payments_db"):
-                payment = Payment.objects.select_for_update().get(pk=payment.pk)
-                if payment.state != Payment.REJECTED or not can_access_payment(
-                    request.user, payment
-                ):
-                    return redirect("billing")
-                log_rejected_payment(payment)
+            rejected = log_rejected_payment(payment, user=request.user)
+            if rejected is None:
+                return redirect("billing")
             messages.error(
                 request,
                 _("The payment was rejected: {}").format(
-                    payment.details.get("reject_reason", _("Unknown reason"))
+                    rejected.details.get("reject_reason", _("Unknown reason"))
                 ),
             )
         return redirect("create-billing")
