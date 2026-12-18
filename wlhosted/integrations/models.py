@@ -205,14 +205,40 @@ def legacy_payment(payment: Payment) -> bool:
     )
 
 
+def valid_billing_id(value: object) -> bool:
+    return (
+        type(value) in {int, str}
+        and len(str(value)) <= 10
+        and str(value).isdecimal()
+        and 0 < int(str(value)) < 2**31
+    )
+
+
 def matches_billing_customer(payment: Payment) -> bool:
     if ownership(payment) != Owner.HOSTED or payment.customer.origin != get_origin():
         return False
     if legacy_payment(payment):
         return True
-    return BillingSyncState.objects.filter(
-        pk=payment.extra.get("billing"), customer_id=payment.customer_id, deleted=False
-    ).exists()
+    return (
+        valid_billing_id(payment.extra.get("billing"))
+        and BillingSyncState.objects.filter(
+            pk=payment.extra.get("billing"),
+            association_conflict=False,
+            customer_id=payment.customer_id,
+            deleted=False,
+        ).exists()
+    )
+
+
+def can_access_payment(user: User, payment: Payment) -> bool:
+    if ownership(payment) != Owner.HOSTED:
+        return False
+    if legacy_payment(payment):
+        return payment.customer.user_id == user.pk
+    return (
+        matches_billing_customer(payment)
+        and checkout_billings(user).filter(pk=payment.extra.get("billing")).exists()
+    )
 
 
 def get_payment_user(payment: Payment) -> User | None:
@@ -262,18 +288,17 @@ def get_hosted_payment_log_details(
     )
 
 
-def rejected_payment_billing(payment: Payment) -> Billing | None:
-    billing_id = payment.extra.get("billing")
-    if not billing_id:
+def rejected_payment_billing(
+    payment: Payment, billing: Billing | None, state: BillingSyncState | None
+) -> Billing | None:
+    if "billing" not in payment.extra:
         return None
-    billing = Billing.objects.select_related("plan").filter(pk=billing_id).first()
     reference = hashlib.sha256(payment.pk.bytes).hexdigest()[:16]
     logger = logging.getLogger(__name__)
     if billing is None:
         logger.info("Rejected Hosted payment %s: billing deleted or missing", reference)
         return None
     if not legacy_payment(payment):
-        state = BillingSyncState.objects.filter(pk=billing.pk).first()
         if state and state.deleted:
             logger.info(
                 "Rejected Hosted payment %s: billing deleted or missing", reference
@@ -284,26 +309,68 @@ def rejected_payment_billing(payment: Payment) -> Billing | None:
                 "Rejected Hosted payment %s: customer association missing", reference
             )
             return None
-        if state.customer_id != payment.customer_id:
+        if state.association_conflict or state.customer_id != payment.customer_id:
             logger.error("Rejected Hosted payment %s: customer mismatch", reference)
             return None
-    return billing if payment.customer.origin == get_origin() else None
+    return billing
 
 
-def log_rejected_payment(payment: Payment) -> None:
-    if ownership(payment) != Owner.HOSTED or payment.extra.get(
-        "billing_rejection_logged"
-    ):
-        return
-    billing = rejected_payment_billing(payment)
+@transaction.atomic(using="payments_db")
+def log_rejected_payment(
+    payment: Payment, *, user: User | None = None
+) -> Payment | None:
+    """Lock billing before payment, committing the log before its shared marker."""
+    if ownership(payment) != Owner.HOSTED:
+        return None
+    with transaction.atomic():
+        billing = None
+        state = None
+        target = payment.extra.get("billing")
+        if "billing" in payment.extra:
+            if not valid_billing_id(target):
+                return None
+            billing = (
+                Billing.objects.select_for_update(of=("self",))
+                .select_related("plan")
+                .filter(pk=target)
+                .first()
+            )
+            if billing and not legacy_payment(payment):
+                state = (
+                    BillingSyncState.objects.select_for_update()
+                    .filter(pk=target)
+                    .first()
+                )
+        fresh = Payment.objects.select_for_update().filter(pk=payment.pk).first()
+        if (
+            not fresh
+            or fresh.state != Payment.REJECTED
+            or ownership(fresh) != Owner.HOSTED
+            or fresh.customer_id != payment.customer_id
+            or fresh.customer.origin != get_origin()
+            or fresh.extra.get("billing") != target
+            or (
+                "billing" in fresh.extra
+                and not valid_billing_id(fresh.extra["billing"])
+            )
+            or (user is not None and not can_access_payment(user, fresh))
+        ):
+            return None
+        if fresh.extra.get("billing_rejection_logged"):
+            return fresh
+        target_billing = rejected_payment_billing(fresh, billing, state)
+        if target_billing is not None:
+            record_rejection(fresh, target_billing)
+    fresh.extra = {**fresh.extra, "billing_rejection_logged": True}
+    fresh.save(update_fields=["extra"])
+    return fresh
+
+
+def record_rejection(payment: Payment, billing: Billing) -> None:
     payment_id = str(payment.pk)
-    if (
-        billing is not None
-        and not billing.billinglog_set.filter(
-            event=BillingEvent.PAYMENT_REJECTED,
-            details__payment_id=payment_id,
-        ).exists()
-    ):
+    if not billing.billinglog_set.filter(
+        event=BillingEvent.PAYMENT_REJECTED, details__payment_id=payment_id
+    ).exists():
         billing.billinglog_set.create(
             event=BillingEvent.PAYMENT_REJECTED,
             summary=f"Payment rejected via {payment.pk}",
@@ -315,8 +382,6 @@ def log_rejected_payment(payment: Payment) -> None:
             ),
             user=get_payment_user(payment),
         )
-    payment.extra = {**payment.extra, "billing_rejection_logged": True}
-    payment.save(update_fields=["extra"])
 
 
 def record_billing_payment(billing: Billing, payment: Payment) -> None:
@@ -351,13 +416,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
     with transaction.atomic():
         billing = None
         if "billing" in payment.extra:
-            if (
-                isinstance(target, bool)
-                or not isinstance(target, (int, str))
-                or len(str(target)) > 10
-                or not str(target).isdecimal()
-                or not 0 < int(target) < 2**31
-            ):
+            if not valid_billing_id(target):
                 return None
             billing = Billing.objects.select_for_update().filter(pk=target).first()
         fresh = Payment.objects.select_for_update().get(pk=payment.pk)

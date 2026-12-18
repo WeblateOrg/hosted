@@ -47,6 +47,8 @@ from wlhosted.payments.models import Customer, Payment
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from django.db.models import QuerySet
+
 
 class Blocked(ValueError):
     """Stable operator-facing reason for refusing a transition."""
@@ -103,31 +105,29 @@ def lock_billing_family(pk: int) -> Billing:
     raise Blocked("merge_history_changed")
 
 
-def merged_sources(billing: Billing) -> set[int]:
+def merge_transfers(billing: Billing) -> dict[int, int]:
     """Walk transferred logs backwards, as in website reconstruction."""
     merges = BillingLog.objects.filter(event=BillingEvent.MERGED)
-    sources: set[int] = set()
-    transfers: set[tuple[int, int]] = set()
+    transfers: dict[int, int] = {}
     for log in merges.filter(billing=billing).order_by("-timestamp", "-pk"):
         event = event_record(log)
         source = event.get("source_billing_id")
         target = event.get("target_billing_id")
         if not source or not target or max(source, target) >= 2**31:
             raise Blocked("invalid_merge_chain")
-        if (source, target) in transfers:
+        if transfers.get(source) == target:
             continue
         if (
-            (target != billing.pk and target not in sources)
+            (target != billing.pk and target not in transfers)
             or source == billing.pk
-            or source in sources
+            or source in transfers
         ):
             raise Blocked("invalid_merge_chain")
-        transfers.add((source, target))
-        sources.add(source)
+        transfers[source] = target
 
     # A source cannot be claimed by two destinations. A transferred
     # destination cannot itself be reserved, even after its logs moved.
-    ids = sources | {billing.pk}
+    ids = set(transfers) | {billing.pk}
     if (
         merges.exclude(billing=billing)
         .filter(
@@ -137,24 +137,26 @@ def merged_sources(billing: Billing) -> set[int]:
         .exists()
     ):
         raise Blocked("invalid_merge_chain")
-    return sources
+    return transfers
 
 
-def source_rejections(sources: set[int], customer: int) -> set[str]:
-    """An emptied source may retain only independently verified failed attempts."""
+def source_history(
+    transfers: dict[int, int], customer: int, references: set[str]
+) -> tuple[set[str], set[int]]:
+    """Return residual rejections and the sources still requiring proof."""
+    sources = set(transfers)
     if not sources:
-        return set()
+        return set(), set()
     if (
         CheckoutReservation.objects.filter(pk__in=sources).exists()
         or BillingEntitlementState.objects.filter(pk__in=sources).exists()
-        or BillingSyncState.objects.filter(pk__in=sources, customer_id__isnull=False)
-        .exclude(customer_id=customer)
-        .exists()
     ):
         raise Blocked("merge_conflict")
+    missing = sources.copy()
     rejected: set[str] = set()
     rows = Billing.objects.select_related("plan").filter(pk__in=sources).order_by("pk")
     for source in with_subscription_history(rows):
+        missing.remove(source.pk)
         record = billing_record(source, None)
         if (
             record["invoices"]
@@ -166,7 +168,45 @@ def source_rejections(sources: set[int], customer: int) -> set[str]:
             raise Blocked("source_has_remaining_history")
         if record["references"]:
             rejected.update(rejected_attempts(record))
-    return rejected
+    deleted: set[int] = set()
+    for state in (
+        BillingSyncState.objects.select_for_update()
+        .filter(pk__in=sources)
+        .order_by("pk")
+    ):
+        if state.association_conflict or state.customer_id not in {None, customer}:
+            raise Blocked("merge_conflict")
+        if state.pk not in missing or not state.deleted:
+            continue
+        payload = state.payload
+        if (
+            not isinstance(payload, dict)
+            or type(payload.get("billing")) is not int
+            or payload.get("billing") != state.pk
+            or payload.get("deleted") is not True
+            or payload.get("payment_mode") != "local"
+            or payload.get("state") != "terminated"
+            or "website_checkout_service" in payload
+            or not isinstance(payload.get("payment_ids"), list)
+            or any(
+                not isinstance(key, str) or key not in references
+                for key in payload["payment_ids"]
+            )
+        ):
+            raise Blocked("merge_conflict")
+        if state.customer_id == customer:
+            deleted.add(state.pk)
+    return rejected, missing - proven_sources(transfers, deleted)
+
+
+def proven_sources(transfers: dict[int, int], evidence: set[int]) -> set[int]:
+    """Independent proof also covers intermediate hops on the same path."""
+    proven: set[int] = set()
+    for source in evidence:
+        while source in transfers and source not in proven:
+            proven.add(source)
+            source = transfers[source]
+    return proven
 
 
 def rejected_attempts(record: dict[str, Any]) -> set[str]:
@@ -187,22 +227,9 @@ def rejected_attempts(record: dict[str, Any]) -> set[str]:
     return set(expected)
 
 
-def check_obligations(
-    billing: Billing, customer: int, *, transferring: bool = False
-) -> bool:
-    """Return whether the workspace has no commercial history."""
-    evidence = billing_evidence(billing)
-    if evidence["invalid_sources"] or (
-        isinstance(billing.payment, dict)
-        and "recurring" in billing.payment
-        and not billing.payment["recurring"]
-    ):
-        raise Blocked("invalid_evidence")
-    refs = set(evidence["references"]) | set(evidence["received"])
-    sources = merged_sources(billing)
-    rejected = source_rejections(sources, customer)
-    refs.update(rejected)
-    ids = sources | {billing.pk}
+def obligation_payments(
+    ids: set[int], refs: set[str], customer: int, service: int | None
+) -> QuerySet[Payment]:
     tags = [*ids, *map(str, ids)]
     matches = (
         Q(extra__billing__in=tags)
@@ -210,7 +237,7 @@ def check_obligations(
         | Q(pk__in=refs)
         | Q(repeat_id__in=refs)
     )
-    if sources:
+    if len(ids) > 1:
         matches |= Q(
             repeat_id__in=Payment.objects.filter(extra__billing__in=tags).values("pk")
         )
@@ -225,14 +252,37 @@ def check_obligations(
         )
     )
     ambiguous = Q(customer_id=customer) & ~Q(extra__has_key="billing") & unresolved
-    service = BillingSyncState.objects.get(pk=billing.pk).service_id
     matches |= Q(extra__service=service) & (
         unresolved | Q(extra__has_key="hosted_checkout")
     )
-    history = evidence["paid_history"]
-    for payment in (
+    return (
         Payment.objects.select_for_update().filter(matches | ambiguous).order_by("pk")
+    )
+
+
+def check_obligations(
+    billing: Billing, customer: int, *, transferring: bool = False
+) -> bool:
+    """Return whether the workspace has no commercial history."""
+    evidence = billing_evidence(billing)
+    if evidence["invalid_sources"] or (
+        isinstance(billing.payment, dict)
+        and "recurring" in billing.payment
+        and not billing.payment["recurring"]
     ):
+        raise Blocked("invalid_evidence")
+    refs = set(evidence["references"]) | set(evidence["received"])
+    transfers = merge_transfers(billing)
+    sources = set(transfers)
+    rejected, missing = source_history(transfers, customer, refs)
+    proven: set[int] = set()
+    destination_refs = refs.copy()
+    refs.update(rejected)
+    ids = sources | {billing.pk}
+    tags = set(map(str, ids))
+    service = BillingSyncState.objects.get(pk=billing.pk).service_id
+    history = evidence["paid_history"]
+    for payment in obligation_payments(ids, refs, customer, service):
         owner = ownership(payment)
         if (
             owner == Owner.WEBSITE
@@ -251,7 +301,7 @@ def check_obligations(
         if (
             payment.customer_id != customer
             or type(tag) not in {int, str}
-            or tag not in tags
+            or str(tag) not in tags
         ):
             raise Blocked("payer_conflict")
         if (
@@ -279,10 +329,14 @@ def check_obligations(
             or payment.invoice
         ):
             raise Blocked("source_has_remaining_history")
+        if payment.state == Payment.PROCESSED and str(payment.pk) in destination_refs:
+            proven.add(int(tag))
         refs.discard(str(payment.pk))
         history |= payment.state == Payment.PROCESSED
     if refs:
         raise Blocked("missing_payment")
+    if missing - proven_sources(transfers, proven):
+        raise Blocked("unverified_merge_source")
     return not history
 
 

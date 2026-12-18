@@ -5,12 +5,15 @@
 from __future__ import annotations
 
 import json
+import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import StringIO
+from pathlib import Path
 from threading import Barrier, Event
 from unittest.mock import patch
+from uuid import UUID
 
 import httpx2
 from django.contrib.messages import get_messages
@@ -29,7 +32,13 @@ from weblate.trans.models import Project
 from weblate.workspaces.models import Workspace
 
 from wlhosted.integrations.authority import Authority, authority, checkout_url
-from wlhosted.integrations.checkout import Blocked, candidate_sources, operate
+from wlhosted.integrations.checkout import (
+    Blocked,
+    ReleaseCandidate,
+    candidate_sources,
+    operate,
+    verify_release,
+)
 from wlhosted.integrations.cutover import inventory
 from wlhosted.integrations.entitlements import EntitlementError, apply_entitlement
 from wlhosted.integrations.forms import BillingForm
@@ -41,6 +50,7 @@ from wlhosted.integrations.models import (
     add_billing_owner,
     handle_received_payment,
 )
+from wlhosted.integrations.releases import send_release
 from wlhosted.integrations.snapshots import (
     RetrySnapshot,
     SnapshotError,
@@ -886,6 +896,75 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
         self.run_action("register")
         return payment
 
+    def test_missing_source_requires_independent_evidence(self):
+        self.merge(40, 42)
+        with self.assertRaisesMessage(Blocked, "unverified_merge_source"):
+            self.run_action()
+        Payment.objects.create(
+            customer=self.customer,
+            amount=10,
+            state=Payment.PROCESSED,
+            extra={"billing": 40},
+        )
+        with self.assertRaisesMessage(Blocked, "unverified_merge_source"):
+            self.run_action()
+        self.assertFalse(CheckoutReservation.objects.exists())
+
+    def test_missing_source_on_unrelated_branch(self):
+        self.merge(40, 42)
+        self.merge(41, 42)
+        self.purchase(40)
+        with self.assertRaisesMessage(Blocked, "unverified_merge_source"):
+            self.run_action()
+
+    def test_deleted_source(self):
+        source = Billing.objects.create(pk=40, plan=self.plan)
+        self.merge(source.pk, 42)
+        BillingSyncState.objects.create(
+            pk=40, customer_id=self.customer.pk, service_id=111
+        )
+        source.delete()
+        state = BillingSyncState.objects.get(pk=40)
+        self.assertTrue(state.deleted)
+        self.assertEqual(self.run_action(apply=False), "would_reserve")
+        for updates in (
+            {"customer_id": None},
+            {"customer_id": self.customer.pk + 1},
+            {"payload": {**state.payload, "billing": 41}},
+            {"payload": {**state.payload, "deleted": False}},
+        ):
+            with self.subTest(updates=updates):
+                BillingSyncState.objects.filter(pk=40).update(**updates)
+                with self.assertRaises(Blocked):
+                    self.run_action()
+                state.save()
+        self.run_action()
+        self.sync()
+        BillingSyncState.objects.filter(pk=40).delete()
+        with self.assertRaises(EntitlementError):
+            apply_entitlement(snapshot(self.bill))
+        with self.assertRaisesMessage(Blocked, "unverified_merge_source"):
+            self.run_action("release", apply=False)
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
+    def test_transferred_receipt_proves_deleted_source(self):
+        self.merge(40, 41)
+        self.merge(41, 42)
+        payment = Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PROCESSED,
+            amount=10,
+            extra={"billing": "40"},
+        )
+        self.bill.billinglog_set.create(
+            event=core.BillingEvent.PAYMENT,
+            details={"payment_id": str(payment.pk)},
+            user=self.user,
+        )
+        self.run_action("register")
+        self.assertEqual(self.run_action(), "reserved")
+        self.assertFalse(CheckoutReservation.objects.get().first_purchase)
+
     def test_single_merge(self):
         source = Billing.objects.create(pk=40, plan=self.plan)
         self.merge(source.pk, self.bill.pk)
@@ -1302,6 +1381,149 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
             Payment.objects.count() + CheckoutReservation.objects.count(), 1
         )
 
+    def rejection(self):
+        self.setup_checkout()
+        self.client.force_login(self.user)
+        return Payment.objects.create(
+            customer=self.customer,
+            state=Payment.REJECTED,
+            amount=10,
+            extra={
+                "billing": self.bill.pk,
+                "hosted_purchaser": self.user.pk,
+                "period": "m",
+            },
+            details={"reject_reason": "Declined"},
+        )
+
+    def reject(self, payment, browser):
+        if browser:
+            return self.client.get(
+                reverse("create-billing"), {"payment": str(payment.pk)}
+            )
+        pending_payments()
+        return None
+
+    def rejection_waiter(self, payment, browser, waiting):
+        def observe(execute, sql, params, many, context):
+            if "FOR UPDATE" in sql and Billing._meta.db_table in sql:
+                waiting.set()
+            return execute(sql, params, many, context)
+
+        try:
+            with connections["default"].execute_wrapper(observe):
+                self.reject(payment, browser)
+        finally:
+            connections.close_all()
+
+    def race_rejection(self, *, browser):
+        payment = self.rejection()
+        waiting = Event()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic():
+                Billing.objects.select_for_update().get(pk=self.bill.pk)
+                future = pool.submit(self.rejection_waiter, payment, browser, waiting)
+                self.assertTrue(waiting.wait(timeout=10))
+                # Both the reservation and its payment lock must be available
+                # while the rejection waits for the Hosted billing.
+                with transaction.atomic(using="payments_db"):
+                    Payment.objects.select_for_update(nowait=True).get(pk=payment.pk)
+                self.assertEqual(self.run_action(), "reserved")
+            future.result(timeout=15)
+        payment.refresh_from_db()
+        self.assertTrue(payment.extra["billing_rejection_logged"])
+        self.assertEqual(
+            self.bill.billinglog_set.filter(
+                event=core.BillingEvent.PAYMENT_REJECTED
+            ).count(),
+            1,
+        )
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
+    def test_worker_rejection_during_reservation(self):
+        self.race_rejection(browser=False)
+
+    def test_browser_rejection_during_reservation(self):
+        self.race_rejection(browser=True)
+
+    def test_concurrent_rejections(self):
+        payment = self.rejection()
+        barrier = Barrier(2)
+
+        def run(browser):
+            try:
+                barrier.wait(timeout=10)
+                self.reject(payment, browser)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(run, [False, True], timeout=20))
+        self.assertEqual(
+            self.bill.billinglog_set.filter(
+                event=core.BillingEvent.PAYMENT_REJECTED
+            ).count(),
+            1,
+        )
+        payment.refresh_from_db()
+        self.assertTrue(payment.extra["billing_rejection_logged"])
+
+    def test_rejection_changed_while_waiting(self):
+        payment = self.rejection()
+        other = Customer.objects.create(origin=get_origin(), user_id=-1)
+        for changes in (
+            {"state": Payment.ACCEPTED},
+            {"extra": {"billing": self.bill.pk + 1}},
+            {
+                "extra": {
+                    "hosted_checkout": True,
+                    "hosted_billing": self.bill.pk,
+                    "service": 123,
+                }
+            },
+            {"customer_id": other.pk},
+        ):
+            waiting = Event()
+            with (
+                self.subTest(changes=changes),
+                ThreadPoolExecutor(max_workers=1) as pool,
+            ):
+                with transaction.atomic():
+                    Billing.objects.select_for_update().get(pk=self.bill.pk)
+                    future = pool.submit(self.rejection_waiter, payment, True, waiting)
+                    self.assertTrue(waiting.wait(timeout=10))
+                    with transaction.atomic(using="payments_db"):
+                        Payment.objects.select_for_update(nowait=True).get(
+                            pk=payment.pk
+                        )
+                        Payment.objects.filter(pk=payment.pk).update(**changes)
+                future.result(timeout=15)
+                self.assertNotIn(
+                    "billing_rejection_logged", Payment.objects.get().extra
+                )
+                self.assertFalse(
+                    self.bill.billinglog_set.filter(
+                        event=core.BillingEvent.PAYMENT_REJECTED
+                    ).exists()
+                )
+                payment.save()
+
+    def test_rejection_marker_failure(self):
+        payment = self.rejection()
+        with (
+            patch.object(Payment, "save", side_effect=RuntimeError("lost marker")),
+            self.assertRaisesMessage(RuntimeError, "lost marker"),
+        ):
+            pending_payments()
+        payment.refresh_from_db()
+        self.assertNotIn("billing_rejection_logged", payment.extra)
+        logs = self.bill.billinglog_set.filter(event=core.BillingEvent.PAYMENT_REJECTED)
+        self.assertEqual(logs.count(), 1)
+        pending_payments()
+        payment.refresh_from_db()
+        self.assertTrue(payment.extra["billing_rejection_logged"])
+        self.assertEqual(logs.count(), 1)
+
     def test_receipt_commit_failure(self):
         self.setup_checkout()
         form = self.form()
@@ -1381,3 +1603,70 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
         self.assertEqual(Invoice.objects.count(), 1)
         self.bill.refresh_from_db()
         self.assertEqual(self.bill.payment["recurring"], str(original.pk))
+
+
+@unittest.skipUnless(
+    os.environ.get("HOSTED_RELEASE_CONTRACT"), "Requires website exchanges"
+)
+class WebsiteContractTest(unittest.TestCase):
+    def test_release(self):
+        path = Path(os.environ["HOSTED_RELEASE_CONTRACT"])
+        preflight, *exchanges = json.loads(path.read_text(encoding="utf-8"))
+        action, identity, status, response = preflight
+        stamp = datetime.fromisoformat(identity["reserved_at"])
+        candidate = ReleaseCandidate(
+            identity["billing"],
+            identity["service_id"],
+            identity["customer_id"],
+            UUID(identity["workspace_id"]),
+            stamp,
+            stamp,
+        )
+        with patch(
+            "wlhosted.integrations.snapshots.post_snapshot",
+            return_value=(status, response),
+        ) as post:
+            verify_release(candidate)
+            post.assert_called_once_with({action: identity})
+
+        lock = CheckoutReservation(
+            billing_id=candidate.billing,
+            service_id=candidate.service,
+            customer_id=candidate.customer,
+            workspace_id=candidate.workspace,
+            release_snapshot_at=stamp,
+            release_id=UUID(exchanges[0][1]["release_id"]),
+        )
+        decisions = []
+        for action, request, status, response in exchanges:
+            resolve = action == "resolve_checkout_release"
+            snapshot = request["snapshot"]
+            state = BillingSyncState(
+                billing_id=candidate.billing,
+                customer_id=candidate.customer,
+                service_id=candidate.service,
+                snapshot_at=datetime.fromisoformat(snapshot["snapshot_at"]),
+                payload={
+                    **snapshot,
+                    "deleted": False,
+                    "website_checkout_service": candidate.service,
+                },
+            )
+            with patch(
+                "wlhosted.integrations.snapshots.post_snapshot",
+                return_value=(status, response),
+            ) as post:
+                decision = send_release(state, lock, resolve=resolve)
+                post.assert_called_once_with({action: request})
+                decisions.append((resolve, decision))
+        self.assertCountEqual(
+            decisions,
+            [
+                (True, "rejected"),
+                (True, "activated"),
+                (True, "published"),
+                (False, "released"),
+                (False, "released"),
+                (True, "released"),
+            ],
+        )

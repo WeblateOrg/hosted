@@ -96,10 +96,7 @@ def pending_payments() -> None:
         .exclude(WEBSITE_MARKERS)
     )
     for payment in rejected:
-        with transaction.atomic(using="payments_db"):
-            fresh = Payment.objects.select_for_update().get(pk=payment.pk)
-            if fresh.state == Payment.REJECTED:
-                log_rejected_payment(fresh)
+        log_rejected_payment(payment)
     payments = (
         Payment.objects.filter(customer__origin=get_origin(), state=Payment.ACCEPTED)
         .filter(
