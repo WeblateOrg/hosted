@@ -17,7 +17,12 @@ from weblate.billing.models import (
 )
 
 from wlhosted.integrations.authority import Authority, authority, lock_service
-from wlhosted.integrations.checkout import Blocked, audit, check_obligations
+from wlhosted.integrations.checkout import (
+    Blocked,
+    audit,
+    check_obligations,
+    lock_billing_family,
+)
 from wlhosted.integrations.models import (
     BillingEntitlementState,
     CheckoutAudit,
@@ -206,11 +211,9 @@ def apply_entitlement(payload: dict) -> str:
     )
     # The parent lock also serializes first deliveries before a state row exists.
     try:
-        billing = (
-            Billing.objects.select_related("plan")
-            .select_for_update(of=("self",))
-            .get(pk=payload["billing"])
-        )
+        billing = lock_billing_family(payload["billing"])
+    except Blocked as error:
+        raise EntitlementError("merge_history_changed", 409) from error
     except Billing.DoesNotExist as error:
         raise EntitlementError("unknown_billing", 404) from error
     current = (

@@ -23,7 +23,6 @@ from wlhosted.integrations.billing_evidence import (
     failed_references,
 )
 from wlhosted.integrations.models import (
-    BillingEntitlementState,
     BillingSyncState,
     CheckoutReservation,
     get_billing_owners,
@@ -251,12 +250,15 @@ def send_payload(
 
 def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
     payload = delivery_payload(state, checkout=checkout)
-    if not state.deleted and "website_checkout_service" in payload:
-        lock = CheckoutReservation.objects.filter(
-            pk=state.pk, release_id__isnull=False
-        ).first()
-        if lock:
-            return release_snapshot(state, lock, payload)
+    if "website_checkout_service" in payload:
+        from wlhosted.integrations.releases import release_snapshot  # noqa: PLC0415
+
+        lock = CheckoutReservation.objects.filter(pk=state.pk).first()
+        if not lock or lock.service_id != payload["website_checkout_service"]:
+            raise SnapshotError("Stale reservation")
+        if lock.release_id:
+            release_snapshot(state, lock, resolve=True)
+            return lock.customer_id
     body, conflict = send_payload(state, payload)
     if body.get("deleted") is True:
         if (
@@ -330,70 +332,3 @@ def queue_snapshot(billing_id: int | None, using: str | None = None) -> None:
         transaction.on_commit(
             lambda: sync_hosted_billing.delay(billing_id), using=using, robust=True
         )
-
-
-def release_snapshot(
-    state: BillingSyncState, lock: CheckoutReservation, payload: dict[str, object]
-) -> int:
-    from wlhosted.integrations.checkout import audit, check_obligations  # noqa: PLC0415
-
-    if not lock.release_snapshot_at or not lock.release_id or not state.snapshot_at:
-        raise SnapshotError("Incomplete release")
-    snapshot = payload.copy()
-    snapshot.pop("website_checkout_service")
-    expected = {
-        "billing": state.pk,
-        "service_id": lock.service_id,
-        "customer_id": lock.customer_id,
-        "release_id": str(lock.release_id),
-    }
-    request = {
-        **expected,
-        "workspace_id": str(lock.workspace_id),
-        "reserved_at": lock.release_snapshot_at.isoformat(),
-        "snapshot": snapshot,
-    }
-    status, body = post_snapshot({"release_checkout": request})
-    timestamp = body.get("snapshot_at")
-    try:
-        accepted_at = parse_datetime(timestamp) if isinstance(timestamp, str) else None
-    except ValueError as exc:
-        raise SnapshotError("Invalid release timestamp") from exc
-    if (
-        status != 200
-        or body.get("released") is not True
-        or accepted_at != state.snapshot_at
-        or any(
-            type(body.get(k)) is not type(v) or body[k] != v
-            for k, v in expected.items()
-        )
-    ):
-        raise SnapshotError("Website did not confirm release")
-    with transaction.atomic(), transaction.atomic(using="payments_db"):
-        billing = Billing.objects.select_for_update().get(pk=state.pk)
-        current = BillingSyncState.objects.select_for_update().get(pk=state.pk)
-        reservation = (
-            CheckoutReservation.objects.select_for_update().filter(pk=state.pk).first()
-        )
-        if not reservation and current.acknowledged_at == state.snapshot_at:
-            return lock.customer_id
-        if (
-            not reservation
-            or reservation.release_id != lock.release_id
-            or current.snapshot_at != state.snapshot_at
-            or current.deleted
-            or current.association_conflict
-            or current.service_id != lock.service_id
-            or current.customer_id != lock.customer_id
-            or billing.workspace_id != lock.workspace_id
-            or billing.payment_mode != Billing.PaymentMode.LOCAL
-            or BillingEntitlementState.objects.filter(pk=state.pk).exists()
-        ):
-            raise SnapshotError("Release state changed")
-        check_obligations(billing, lock.customer_id)
-        current.payload = snapshot
-        current.acknowledged_at = current.snapshot_at
-        current.save(update_fields=["payload", "acknowledged_at"])
-        audit(lock, "released", str(lock.release_id))
-        reservation.delete()
-    return lock.customer_id

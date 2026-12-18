@@ -11,7 +11,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError
 from weblate.billing.models import Billing
 
-from wlhosted.integrations.checkout import Blocked, operate
+from wlhosted.integrations.checkout import Blocked, operate, release_status
 from wlhosted.integrations.snapshots import SnapshotError
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument(
-            "action", choices=("status", "register", "reserve", "release")
+            "action", choices=("status", "register", "reserve", "release", "recover")
         )
         parser.add_argument("--billing", required=True, type=int)
         parser.add_argument("--service", type=int, default=0)
@@ -53,6 +53,11 @@ class Command(BaseCommand):
                             "billing": billing,
                             "service": service,
                             "error": code,
+                            **(
+                                release_status(billing)
+                                if action in {"release", "recover"}
+                                else {}
+                            ),
                         }
                     )
                 )
