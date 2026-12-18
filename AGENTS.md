@@ -35,6 +35,12 @@ handles Django templates. Prefer type hints, `snake_case` functions, and
 and template text with `{% translate %}` or `{% blocktranslate %}`. New Python
 files must retain the GPL-3.0-or-later copyright and license header pattern.
 
+Hosted Weblate updates `wlhosted/locale/django.pot` and the language-specific
+`wlhosted/locale/*/LC_MESSAGES/django.po` files in separate translation commits.
+Leave catalog updates out of feature and bug-fix commits. When reviewing new
+strings, check the translation helpers in Python and the translation tags in
+templates. A missing catalog diff is expected.
+
 ## Testing Guidelines
 
 Tests use pytest-django with Django `TestCase` classes and live in `tests.py` or
