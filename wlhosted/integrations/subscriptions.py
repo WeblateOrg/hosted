@@ -23,6 +23,7 @@ from wlhosted.integrations.billing_evidence import (
 )
 from wlhosted.integrations.cutover import billing_state, consistent_read
 from wlhosted.integrations.models import BillingSyncState, normalize_payment_pk
+from wlhosted.integrations.ownership import excluded_references
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -245,8 +246,26 @@ def subscription_export(billing_ids: list[int]) -> Iterator[str]:
             states = BillingSyncState.objects.defer("payload").in_bulk(
                 [bill.pk for bill in batch]
             )
-            for billing in batch:
-                row = billing_record(billing, states.get(billing.pk))
+            records = [
+                billing_record(billing, states.get(billing.pk)) for billing in batch
+            ]
+            excluded = excluded_references(
+                {key for row in records for key in row["references"]}
+            )
+            for row in records:
+                for key in excluded.intersection(row["references"]):
+                    row["invalid_sources"].extend(row["references"].pop(key))
+                if excluded:
+                    row["invalid_sources"] = sorted(set(row["invalid_sources"]))
+                    row["received"] = sorted(set(row["received"]) - excluded)
+                    if row["recurring_payment"] in excluded:
+                        row["recurring_payment"] = None
+                    for event in row["events"]:
+                        if event.get("payment_id") in excluded:
+                            del event["payment_id"]
+                    for invoice in row["invoices"]:
+                        if invoice["payment"] in excluded:
+                            invoice["payment"] = None
                 yield separator + json.dumps(row, sort_keys=True, allow_nan=False)
                 separator = ","
         yield "]}"

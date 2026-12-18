@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 from weblate.billing.models import Billing
 
+from wlhosted.integrations.authority import allows_local
 from wlhosted.integrations.billing_evidence import (
     billing_evidence,
     failed_references,
@@ -25,6 +26,12 @@ from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
     normalize_payment_pk,
+)
+from wlhosted.integrations.ownership import (
+    WEBSITE_MARKERS,
+    Owner,
+    excluded_references,
+    ownership,
 )
 from wlhosted.integrations.snapshots import queue_snapshot
 from wlhosted.integrations.utils import get_origin
@@ -103,7 +110,20 @@ def collect_inventory() -> dict[str, Any]:
         for state in states.values()
         if state.pk not in present
     )
+    excluded = excluded_references(
+        {
+            key
+            for row in rows
+            for key in (*row["references"], *row["received"])
+            if normalize_payment_pk(key)
+        }
+    )
     for row in rows:
+        for key in excluded.intersection(row["references"]):
+            row["invalid_sources"].extend(row["references"].pop(key))
+        if excluded.intersection(row["received"]):
+            row["invalid_sources"].append("payment_event")
+            row["received"] = sorted(set(row["received"]) - excluded)
         state = states.get(row["id"])
         row.update(
             customer_id=state.customer_id if state else None,
@@ -140,13 +160,18 @@ def collect_inventory() -> dict[str, Any]:
         )
         .select_related("customer")
         .order_by("pk")
+        if ownership(payment) == Owner.HOSTED
     ]
+    legacy_ids = set(map(str, settings.PAYMENT_LEGACY_PAYMENT_IDS))
+    legacy_ids -= excluded_references(
+        key for key in legacy_ids if normalize_payment_pk(key)
+    )
     return {
         "version": 3,
         "generated_at": generated.isoformat(),
         "checkout_paused": settings.PAYMENT_CHECKOUT_PAUSED,
         "snapshots_enabled": settings.PAYMENT_SNAPSHOT_ENABLED,
-        "legacy_payment_ids": sorted(map(str, settings.PAYMENT_LEGACY_PAYMENT_IDS)),
+        "legacy_payment_ids": sorted(legacy_ids),
         "billings": rows,
         "outstanding": outstanding,
     }
@@ -168,7 +193,7 @@ def validate_recovery(
         *(normalize_payment_pk(value) for value in required),
         *(normalize_payment_pk(value) for value in row["received"]),
     }
-    processed = Payment.objects.filter(state=Payment.PROCESSED)
+    processed = Payment.objects.filter(state=Payment.PROCESSED).exclude(WEBSITE_MARKERS)
     family = processed.filter(
         Q(pk__in=explicit)
         | Q(extra__billing=billing_id)
@@ -235,6 +260,8 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
     messages = []
     for billing_id, pk, payer in pairs:
         billing = locked[billing_id]
+        if not allows_local(billing):
+            raise CommandError("Cannot modify a protected billing.")
         row = evidence[billing_id]
         reference = str(pk)
         if reference not in row["received"] or row["invalid_sources"]:

@@ -26,8 +26,8 @@ from wlhosted.integrations.tests import create_test_user
 
 @override_settings(OFFER_HOSTING=True, PAYMENT_SNAPSHOT_ENABLED=False)
 class SubscriptionExportTest(TestCase):
-    # Django rejects any access to payments_db.
-    databases = {"default"}
+    # Export checks ownership in batches against shared payments.
+    databases = {"default", "payments_db"}
 
     def setUp(self) -> None:
         self.plan = Plan.objects.create(name="Current", slug="current", price=20)

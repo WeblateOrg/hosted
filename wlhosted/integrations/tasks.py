@@ -36,6 +36,7 @@ from weblate.billing.tasks import remove_single_billing
 from weblate.utils.celery import app
 from weblate.utils.requests import fetch_url
 
+from wlhosted.integrations.authority import allows_local
 from wlhosted.integrations.billing_evidence import (
     billing_registration,
     deferred_candidates,
@@ -46,6 +47,7 @@ from wlhosted.integrations.models import (
     log_rejected_payment,
     sync_billing_customer_names,
 )
+from wlhosted.integrations.ownership import WEBSITE_MARKERS, Owner, ownership
 from wlhosted.integrations.snapshots import (
     RetrySnapshot,
     capture,
@@ -67,7 +69,7 @@ def guard_queued_removal(call):
     @transaction.atomic
     def guarded(task, billing_id: int) -> None:
         billing = Billing.objects.select_for_update().get(pk=billing_id)
-        if billing.payment_mode == Billing.PaymentMode.EXTERNAL and (
+        if not allows_local(billing) and (
             billing.is_terminated
             or billing.removal is None
             or billing.removal > timezone.now()
@@ -84,7 +86,6 @@ remove_single_billing.add_around("__call__", guard_queued_removal)
 
 
 @app.task
-@transaction.atomic(using="payments_db")
 def pending_payments() -> None:
     rejected = (
         Payment.objects.filter(customer__origin=get_origin(), state=Payment.REJECTED)
@@ -92,25 +93,31 @@ def pending_payments() -> None:
             Q(extra__billing_rejection_logged=False)
             | ~Q(extra__has_key="billing_rejection_logged")
         )
-        .select_for_update()
+        .exclude(WEBSITE_MARKERS)
     )
     for payment in rejected:
-        log_rejected_payment(payment)
+        with transaction.atomic(using="payments_db"):
+            fresh = Payment.objects.select_for_update().get(pk=payment.pk)
+            if fresh.state == Payment.REJECTED:
+                log_rejected_payment(fresh)
     payments = (
         Payment.objects.filter(customer__origin=get_origin(), state=Payment.ACCEPTED)
         .filter(
             Q(extra__hosted_reconciliation_required=False)
             | ~Q(extra__has_key="hosted_reconciliation_required")
         )
-        .select_for_update()
+        .exclude(WEBSITE_MARKERS)
     )
     for payment in payments:
         handle_received_payment(payment)
 
 
 @app.task
+@transaction.atomic
 def notify_paid_removal(billing_id: int) -> None:
-    billing = Billing.objects.get(pk=billing_id)
+    billing = Billing.objects.select_for_update().get(pk=billing_id)
+    if not allows_local(billing):
+        return
     for user in billing.get_notify_users():
         billing.billinglog_set.create(
             event=BillingEvent.EMAIL, summary="Billing paid", user=user
@@ -125,19 +132,39 @@ def notify_paid_removal(billing_id: int) -> None:
 
 
 @app.task
-@transaction.atomic
 def recurring_payments() -> None:
+    for pk in (
+        Billing.objects.filter(
+            state=Billing.STATE_ACTIVE,
+            payment_mode=Billing.PaymentMode.LOCAL,
+            payment__has_key="recurring",
+        )
+        .values_list("pk", flat=True)
+        .iterator()
+    ):
+        repeat_billing(pk)
+    pending_payments()
+
+
+@transaction.atomic
+def repeat_billing(pk: int) -> None:
     to_repeat: list[Payment] = []
     with transaction.atomic(using="payments_db"):
         cutoff = timezone.now().date() + timedelta(days=1)
         for billing in (
             Billing.objects.filter(
-                state=Billing.STATE_ACTIVE, payment_mode=Billing.PaymentMode.LOCAL
+                pk=pk,
+                state=Billing.STATE_ACTIVE,
+                payment_mode=Billing.PaymentMode.LOCAL,
             )
             .select_for_update()
             .prefetch()
         ):
-            if "recurring" not in billing.payment or not billing.plan.price:
+            if (
+                not allows_local(billing)
+                or "recurring" not in billing.payment
+                or not billing.plan.price
+            ):
                 # No recurring payment
                 continue
             last_invoice = billing.invoice_set.order_by("-start")[0]
@@ -151,7 +178,11 @@ def recurring_payments() -> None:
             if not any(project.all_admins for project in billing.ordered_projects):
                 continue
 
-            original = Payment.objects.get(pk=billing.payment["recurring"])
+            original = Payment.objects.select_for_update().get(
+                pk=billing.payment["recurring"]
+            )
+            if ownership(original) != Owner.HOSTED:
+                continue
 
             if settings.PAYMENT_SNAPSHOT_ENABLED and (
                 original.customer.origin != get_origin()
@@ -195,9 +226,6 @@ def recurring_payments() -> None:
     for repeated in to_repeat:
         repeated.trigger_remotely()
 
-    # We have created bunch of pending payments, process them now
-    pending_payments()
-
 
 @app.task
 def notify_user_change(payload, changes=None, create=None) -> None:
@@ -211,7 +239,7 @@ def notify_user_change(payload, changes=None, create=None) -> None:
         }
     fetch_url(
         "POST",
-        "https://weblate.org/api/user/",
+        f"{settings.PAYMENT_WEBSITE_URL.rstrip('/')}/api/user/",
         data={
             "payload": dumps(
                 payload,

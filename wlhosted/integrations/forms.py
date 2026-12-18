@@ -38,6 +38,7 @@ from weblate.billing.models import (
 from weblate.trans.defines import FULLNAME_LENGTH
 from weblate.utils.validators import validate_fullname
 
+from wlhosted.integrations.authority import allows_local
 from wlhosted.integrations.models import (
     BillingSyncState,
     add_billing_owner,
@@ -197,11 +198,27 @@ class BillingForm(ChooseBillingForm):
                 )[0]
             return self.initiate_payment(user, billing, customer)
 
+    @transaction.atomic
     def initiate_payment(
         self, user: User, billing: Billing | None, customer: Customer
     ) -> Payment:
         plan = self.cleaned_data["plan"]
         period = self.cleaned_data["period"]
+        if billing is not None:
+            billing = Billing.objects.select_for_update().get(pk=billing.pk)
+            if (
+                not allows_local(billing)
+                or not purchasable_billings(user).filter(pk=billing.pk).exists()
+                or (
+                    settings.PAYMENT_SNAPSHOT_ENABLED
+                    and not BillingSyncState.objects.filter(
+                        pk=billing.pk, customer_id=customer.pk, deleted=False
+                    ).exists()
+                )
+            ):
+                raise ValidationError(
+                    _("This billing is unavailable for local checkout.")
+                )
         extra = {
             "plan": plan.pk,
             "period": period,

@@ -21,6 +21,7 @@ from django.core.management.base import BaseCommand
 from weblate.billing.models import Billing
 from weblate.utils.site import get_site_url
 
+from wlhosted.integrations.ownership import WEBSITE_MARKERS
 from wlhosted.payments.models import Payment
 
 
@@ -31,7 +32,13 @@ class Command(BaseCommand):
         for billing in Billing.objects.filter(state=Billing.STATE_ACTIVE):
             if "recurring" not in billing.payment:
                 continue
-            payment = Payment.objects.get(pk=billing.payment["recurring"])
+            payment = (
+                Payment.objects.exclude(WEBSITE_MARKERS)
+                .filter(pk=billing.payment["recurring"])
+                .first()
+            )
+            if payment is None:
+                continue
             if payment.details["methodId"] != "21":
                 continue
             self.stdout.write(

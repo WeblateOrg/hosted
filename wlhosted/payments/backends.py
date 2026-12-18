@@ -22,9 +22,12 @@ import re
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.db import transaction
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy
 
+from wlhosted.integrations.authority import local_target
+from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.payments.models import Payment
 
 if TYPE_CHECKING:
@@ -58,8 +61,7 @@ class Backend:
     recurring = False
 
     def __init__(self, payment) -> None:
-        select = Payment.objects.filter(pk=payment.pk).select_for_update()
-        self.payment = select[0]
+        self.payment = Payment.objects.get(pk=payment.pk)
         self.invoice = None
 
     def perform(self, request, back_url, complete_url) -> str | None:
@@ -70,8 +72,18 @@ class Backend:
         """Collects payment information."""
         raise NotImplementedError
 
+    @transaction.atomic
+    @transaction.atomic(using="payments_db")
     def initiate(self, request, back_url, complete_url):
         """Initiates payment and optionally redirects user."""
+        if ownership(self.payment) != Owner.HOSTED or not local_target(
+            self.payment.extra
+        ):
+            raise InvalidState
+        fresh = Payment.objects.select_for_update().get(pk=self.payment.pk)
+        if fresh.extra != self.payment.extra:
+            raise InvalidState
+        self.payment = fresh
         if self.payment.state != Payment.NEW:
             raise InvalidState
 
@@ -87,9 +99,14 @@ class Backend:
 
         return result
 
+    @transaction.atomic(using="payments_db")
     def complete(self, request) -> bool:
         """Payment completion called from returned request."""
-        if self.payment.state != Payment.PENDING:
+        self.payment = Payment.objects.select_for_update().get(pk=self.payment.pk)
+        if (
+            ownership(self.payment) != Owner.HOSTED
+            or self.payment.state != Payment.PENDING
+        ):
             raise InvalidState
 
         status: bool | None = self.collect(request)
@@ -102,6 +119,8 @@ class Backend:
         return False
 
     def success(self) -> None:
+        if ownership(self.payment) != Owner.HOSTED:
+            raise InvalidState
         self.payment.state = Payment.ACCEPTED
         if not self.recurring:
             self.payment.recurring = ""
@@ -109,6 +128,8 @@ class Backend:
         self.payment.save()
 
     def failure(self) -> None:
+        if ownership(self.payment) != Owner.HOSTED:
+            raise InvalidState
         self.payment.state = Payment.REJECTED
         self.payment.save()
 
