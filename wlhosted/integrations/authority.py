@@ -20,6 +20,7 @@ from wlhosted.integrations.models import (
     CheckoutReservation,
     get_billing_owners,
 )
+from wlhosted.integrations.ownership import payment_billing_id
 
 if TYPE_CHECKING:
     from weblate.auth.models import User
@@ -131,13 +132,8 @@ def local_target(extra: dict) -> bool:
     """Check under the parent lock, including repeats of an untagged purchase."""
     if "billing" not in extra:
         return True
-    target = extra["billing"]
-    if (
-        not isinstance(target, (str, int))
-        or len(str(target)) > 10
-        or not str(target).isdecimal()
-        or not 0 < int(target) < 2**31
-    ):
+    target = payment_billing_id(extra["billing"])
+    if target is None:
         return False
     billing = Billing.objects.select_for_update().filter(pk=target).first()
     return billing is not None and allows_local(billing)

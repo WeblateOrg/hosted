@@ -30,7 +30,12 @@ from wlhosted.integrations.models import (
     CheckoutReservation,
     get_billing_owners,
 )
-from wlhosted.integrations.ownership import Owner, ownership
+from wlhosted.integrations.ownership import (
+    Owner,
+    billing_payments,
+    ownership,
+    payment_billing_id,
+)
 from wlhosted.integrations.snapshots import (
     capture,
     deliver,
@@ -232,7 +237,7 @@ def obligation_payments(
 ) -> QuerySet[Payment]:
     tags = [*ids, *map(str, ids)]
     matches = (
-        Q(extra__billing__in=tags)
+        billing_payments(ids, include_repeats=True)
         | Q(extra__hosted_billing__in=tags)
         | Q(pk__in=refs)
         | Q(repeat_id__in=refs)
@@ -260,6 +265,15 @@ def obligation_payments(
     )
 
 
+def obligation_billing(tag: object, ids: set[int]) -> int:
+    pk = payment_billing_id(tag)
+    if pk is None or pk not in ids:
+        raise Blocked("payer_conflict")
+    if str(tag) != str(pk):
+        raise Blocked("noncanonical_billing_tag")
+    return pk
+
+
 def check_obligations(
     billing: Billing, customer: int, *, transferring: bool = False
 ) -> bool:
@@ -279,7 +293,6 @@ def check_obligations(
     destination_refs = refs.copy()
     refs.update(rejected)
     ids = sources | {billing.pk}
-    tags = set(map(str, ids))
     service = BillingSyncState.objects.get(pk=billing.pk).service_id
     history = evidence["paid_history"]
     for payment in obligation_payments(ids, refs, customer, service):
@@ -297,12 +310,8 @@ def check_obligations(
                 continue
         if owner != Owner.HOSTED:
             raise Blocked("ownership_conflict")
-        tag = payment.extra.get("billing", billing.pk)
-        if (
-            payment.customer_id != customer
-            or type(tag) not in {int, str}
-            or str(tag) not in tags
-        ):
+        tag = obligation_billing(payment.extra.get("billing", billing.pk), ids)
+        if payment.customer_id != customer:
             raise Blocked("payer_conflict")
         if (
             payment.state in {Payment.NEW, Payment.PENDING, Payment.ACCEPTED}
@@ -330,7 +339,7 @@ def check_obligations(
         ):
             raise Blocked("source_has_remaining_history")
         if payment.state == Payment.PROCESSED and str(payment.pk) in destination_refs:
-            proven.add(int(tag))
+            proven.add(tag)
         refs.discard(str(payment.pk))
         history |= payment.state == Payment.PROCESSED
     if refs:
