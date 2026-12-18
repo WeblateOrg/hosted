@@ -24,10 +24,12 @@ from django.urls import reverse
 from django.utils import timezone
 from weblate.billing import models as core
 from weblate.billing.models import Billing, Invoice, Plan
+from weblate.billing.views import merge_billings
 from weblate.trans.models import Project
+from weblate.workspaces.models import Workspace
 
 from wlhosted.integrations.authority import Authority, authority, checkout_url
-from wlhosted.integrations.checkout import Blocked, operate
+from wlhosted.integrations.checkout import Blocked, candidate_sources, operate
 from wlhosted.integrations.cutover import inventory
 from wlhosted.integrations.entitlements import EntitlementError, apply_entitlement
 from wlhosted.integrations.forms import BillingForm
@@ -42,6 +44,7 @@ from wlhosted.integrations.models import (
 from wlhosted.integrations.snapshots import (
     RetrySnapshot,
     SnapshotError,
+    capture,
     deliver,
     post_snapshot,
 )
@@ -66,6 +69,7 @@ CONFIG = {
     "BILLING_POLICY": "wlhosted.integrations.authority",
     "PAYMENT_WEBSITE_URL": "https://sandbox.example",
 }
+PREFLIGHT = {"can_release": True, "release_recovery": 1}
 REASON = "Step 06 sandbox"
 
 
@@ -279,14 +283,14 @@ class CheckoutTest(CheckoutFixture, TestCase):
             BillingSyncState.objects.filter(pk=self.bill.pk).update(
                 acknowledged_at=state.snapshot_at
             )
-            return 200, {"can_release": True}
+            return 200, PREFLIGHT
 
         def replacement(payload):
             self.assertIn("check_checkout_release", payload)
             CheckoutReservation.objects.update(
                 created=timezone.now() + timedelta(seconds=1)
             )
-            return 200, {"can_release": True}
+            return 200, PREFLIGHT
 
         for change in (newer, replacement):
             self.post.side_effect = change
@@ -298,7 +302,7 @@ class CheckoutTest(CheckoutFixture, TestCase):
             self.assertIn("check_checkout_release", payload)
             other = Customer.objects.create(origin=get_origin(), user_id=-1)
             BillingSyncState.objects.update(customer_id=other.pk)
-            return 200, {"can_release": True}
+            return 200, PREFLIGHT
 
         self.post.side_effect = changed_customer
         with self.assertRaisesMessage(Blocked, "payer_conflict"):
@@ -312,7 +316,7 @@ class CheckoutTest(CheckoutFixture, TestCase):
         def activate(payload):
             self.assertIn("check_checkout_release", payload)
             apply_entitlement(snapshot(self.bill))
-            return 200, {"can_release": True}
+            return 200, PREFLIGHT
 
         self.post.side_effect = activate
         with self.assertRaisesMessage(Blocked, "external_billing"):
@@ -326,7 +330,7 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.sync()
         self.assertEqual(self.run_action("release", apply=False), "would_release")
         self.post.side_effect = lambda _payload: (
-            (200, {"can_release": True})
+            (200, PREFLIGHT)
             if "check_checkout_release" in _payload
             else (
                 200,
@@ -581,6 +585,275 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertEqual(Payment.objects.get().state, Payment.PROCESSED)
 
 
+def resolution(payload, outcome):
+    data = payload["resolve_checkout_release"]
+    snapshot_data = data["snapshot"]
+    return 200, {
+        **{key: value for key, value in data.items() if key != "snapshot"},
+        "outcome": outcome,
+        "invalidated": outcome != "released",
+        "snapshot_at": snapshot_data["snapshot_at"],
+    }
+
+
+@override_settings(**CONFIG)
+class ReleaseRecoveryTest(CheckoutFixture, TestCase):
+    databases = "__all__"
+
+    def setUp(self):
+        self.setup_checkout()
+        self.run_action()
+        self.sync()
+        self.post.reset_mock()
+
+    def pending(self):
+        self.post.side_effect = [
+            (200, PREFLIGHT),
+            RetrySnapshot("lost acknowledgement"),
+        ]
+        with self.assertRaises(RetrySnapshot):
+            self.run_action("release")
+        lock = CheckoutReservation.objects.get()
+        self.assertIsNotNone(lock.release_id)
+        self.assertFalse(self.form().is_valid())
+        self.post.reset_mock()
+        return lock
+
+    def revoke(self):
+        self.user.team_memberships.filter(
+            group__defining_workspace=self.bill.workspace
+        ).delete()
+        return capture_existing(self.bill.pk)
+
+    def test_require_capability(self):
+        for body in (
+            {"can_release": True},
+            {"can_release": True, "release_recovery": True},
+        ):
+            self.post.side_effect = None
+            self.post.return_value = (200, body)
+            with self.assertRaisesMessage(Blocked, "website_release_unavailable"):
+                self.run_action("release")
+        self.assertIsNone(CheckoutReservation.objects.get().release_id)
+
+    def test_persistent_conflict(self):
+        self.post.side_effect = [
+            (200, PREFLIGHT),
+            (409, {"error": "outstanding_payment"}),
+            (409, {"error": "checkout_release_conflict"}),
+        ]
+        with self.assertRaises(RetrySnapshot):
+            self.run_action("release")
+        lock = CheckoutReservation.objects.get()
+        self.assertIsNotNone(lock.release_id)
+        self.assertFalse(self.form().is_valid())
+        self.revoke()
+        self.post.side_effect = lambda payload: resolution(payload, "rejected")
+        self.sync()
+        self.assertEqual(
+            self.post.call_args.args[0]["resolve_checkout_release"]["snapshot"][
+                "administrators"
+            ],
+            [],
+        )
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
+    def test_activation(self):
+        def activate(payload):
+            if "check_checkout_release" in payload:
+                return 200, PREFLIGHT
+            if "release_checkout" in payload:
+                with self.assertRaises(EntitlementError):
+                    apply_entitlement(snapshot(self.bill))
+                return 409, {"error": "checkout_authority_conflict"}
+            return resolution(payload, "activated")
+
+        self.post.side_effect = activate
+        self.assertEqual(self.run_action("release"), "release_activated")
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+        self.assertFalse(self.form().is_valid())
+        self.assertEqual(apply_entitlement(snapshot(self.bill)), "applied")
+        self.bill.refresh_from_db()
+        self.assertEqual(authority(self.bill), Authority.EXTERNAL)
+
+    def test_recover_command(self):
+        lock = self.pending()
+        self.assertEqual(self.run_action("recover", apply=False), "would_recover")
+        self.post.assert_not_called()
+        self.post.side_effect = lambda payload: resolution(payload, "published")
+        out = StringIO()
+        with self.settings(PAYMENT_WEBSITE_CHECKOUT_ENABLED=False):
+            call_command(
+                "hosted_checkout",
+                "recover",
+                "--billing",
+                str(self.bill.pk),
+                "--service",
+                "123",
+                "--reason",
+                REASON,
+                "--apply",
+                "--format",
+                "json",
+                stdout=out,
+            )
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["release_outcome"], "published")
+        self.assertFalse(data["release_pending"])
+        self.assertEqual(CheckoutReservation.objects.get().created, lock.created)
+        self.assertEqual(apply_entitlement(snapshot(self.bill)), "applied")
+
+    def test_rejection_revokes_and_restores_reservation(self):
+        lock = self.pending()
+        state = self.revoke()
+        self.post.side_effect = lambda payload: resolution(payload, "rejected")
+        self.sync()
+        data = self.post.call_args.args[0]["resolve_checkout_release"]
+        self.assertEqual(data["release_id"], str(lock.release_id))
+        self.assertEqual(data["reserved_at"], lock.release_snapshot_at.isoformat())
+        self.assertEqual(data["snapshot"]["administrators"], [])
+        self.assertEqual(data["snapshot"]["website_checkout_service"], 123)
+        state.refresh_from_db()
+        self.assertEqual(state.acknowledged_at, state.snapshot_at)
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+        self.assertEqual(CheckoutReservation.objects.get().created, lock.created)
+        self.assertIsNone(CheckoutReservation.objects.get().release_id)
+        self.assertTrue(
+            CheckoutAudit.objects.filter(
+                action="release_rejected", reason=str(lock.release_id)
+            ).exists()
+        )
+        self.assertTrue(CheckoutAudit.objects.filter(action="reserved").exists())
+        self.post.side_effect = acknowledge
+        self.sync()
+        self.assertEqual(self.post.call_args.args[0]["website_checkout_service"], 123)
+        self.assertNotEqual(self.pending().release_id, lock.release_id)
+
+    def test_lost_ack_and_newer_snapshot(self):
+        self.pending()
+        state = self.revoke()
+        self.post.side_effect = lambda payload: resolution(payload, "released")
+        self.sync()
+        data = self.post.call_args.args[0]["resolve_checkout_release"]
+        self.assertEqual(data["snapshot"]["administrators"], [])
+        self.assertEqual(data["snapshot"]["website_checkout_service"], 123)
+        state.refresh_from_db()
+        self.assertNotIn("website_checkout_service", state.payload)
+        self.assertEqual(state.snapshot_at, state.acknowledged_at)
+        self.assertEqual(authority(self.bill), Authority.LOCAL)
+        self.assertEqual(CheckoutAudit.objects.filter(action="released").count(), 1)
+
+    def test_deleted_snapshot_during_recovery(self):
+        lock = self.pending()
+        self.post.side_effect = lambda payload: resolution(payload, "released")
+        capture(self.bill.pk, deleted=True)
+        self.sync()
+        data = self.post.call_args.args[0]["resolve_checkout_release"]
+        self.assertTrue(data["snapshot"]["deleted"])
+        self.assertEqual(data["snapshot"]["administrators"], [])
+        state = BillingSyncState.objects.get(pk=self.bill.pk)
+        self.assertEqual(state.snapshot_at, state.acknowledged_at)
+        self.assertEqual(CheckoutReservation.objects.get().release_id, lock.release_id)
+        self.assertEqual(authority(self.bill), Authority.INCONSISTENT)
+
+    def test_failed_recovery_command(self):
+        lock = self.pending()
+        self.post.side_effect = RetrySnapshot("timeout")
+        out = StringIO()
+        with self.assertRaises(CommandError):
+            call_command(
+                "hosted_checkout",
+                "recover",
+                "--billing",
+                str(self.bill.pk),
+                "--service",
+                "123",
+                "--reason",
+                REASON,
+                "--apply",
+                "--format",
+                "json",
+                stdout=out,
+            )
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["status"], "blocked")
+        self.assertTrue(data["release_pending"])
+        self.assertEqual(data["release_id"], str(lock.release_id))
+        self.assertEqual(data["release_outcome"], "unknown")
+
+    def test_unknown_outcome(self):
+        lock = self.pending()
+        self.post.side_effect = None
+        for result in (
+            (409, {"error": "checkout_authority_conflict"}),
+            (400, {}),
+            (200, {}),
+        ):
+            self.post.return_value = result
+            with self.assertRaises(SnapshotError):
+                self.run_action("recover")
+        for update in (
+            {"release_id": "invalid"},
+            {"workspace_id": "stale"},
+            {"reserved_at": "stale"},
+            {"invalidated": False},
+            {"outcome": "unknown"},
+            {"service_id": True},
+        ):
+
+            def wrong(payload, update=update):
+                status, body = resolution(payload, "rejected")
+                return status, {**body, **update}
+
+            self.post.side_effect = wrong
+            with self.assertRaises(SnapshotError):
+                self.run_action("recover")
+        self.assertEqual(CheckoutReservation.objects.get().release_id, lock.release_id)
+        self.assertEqual(
+            operate("status", self.bill.pk, 123, "", apply=False)["release_outcome"],
+            "unknown",
+        )
+        self.assertFalse(self.form().is_valid())
+
+    def test_stale_recovery(self):
+        lock = self.pending()
+
+        def supersede(payload):
+            self.revoke()
+            return resolution(payload, "released")
+
+        self.post.side_effect = supersede
+        with self.assertRaises(SnapshotError):
+            self.run_action("recover")
+        self.assertEqual(CheckoutReservation.objects.get().release_id, lock.release_id)
+
+    def test_confirmed_but_blocked(self):
+        lock = self.pending()
+        payment = Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PENDING,
+            amount=10,
+            extra={"billing": self.bill.pk},
+        )
+        self.post.side_effect = lambda payload: resolution(payload, "released")
+        self.assertEqual(self.run_action("recover"), "release_confirmed")
+        self.assertFalse(self.form().is_valid())
+        state = self.revoke()
+        self.sync()
+        state.refresh_from_db()
+        self.assertEqual(state.acknowledged_at, state.snapshot_at)
+        self.assertEqual(CheckoutReservation.objects.get().release_id, lock.release_id)
+        self.assertEqual(
+            CheckoutAudit.objects.filter(action="release_confirmed").count(), 1
+        )
+        self.post.side_effect = lambda payload: resolution(payload, "rejected")
+        with self.assertRaisesMessage(SnapshotError, "Conflicting release decisions"):
+            self.run_action("recover")
+        Payment.objects.filter(pk=payment.pk).update(state=Payment.REJECTED)
+        self.post.side_effect = lambda payload: resolution(payload, "released")
+        self.assertEqual(self.run_action("recover"), "released")
+
+
 @override_settings(**CONFIG)
 class MergedCheckoutTest(CheckoutFixture, TestCase):
     databases = "__all__"
@@ -638,24 +911,59 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
         self.assertEqual(self.bill.payment, before)
         self.assertEqual(payment.extra, {"billing": 40, "period": "m"})
 
-    def test_website_refuses_merged_release(self):
-        self.merge(40, self.bill.pk)
+    def test_merged_release_contract(self):
+        # Match website MergedReleaseTest and exercise the signed wire format.
+        Workspace.objects.filter(pk=self.bill.workspace_id).update(name="Sandbox")
+        self.merge(40, 41)
+        self.merge(41, 42)
         payment = self.purchase(40)
         self.run_action()
         self.sync()
-        self.post.reset_mock()
-        self.post.side_effect = [
-            (200, {"can_release": True}),
-            (409, {"error": "payment_billing_conflict"}),
-        ]
-        with self.assertRaises(SnapshotError):
-            self.run_action("release")
-        data = self.post.call_args.args[0]["release_checkout"]
-        self.assertIn(str(payment.pk), data["snapshot"]["payment_ids"])
-        lock = CheckoutReservation.objects.get()
-        self.assertIsNotNone(lock.release_id)
-        self.assertEqual(data["release_id"], str(lock.release_id))
-        self.assertFalse(self.form().is_valid())
+        state = BillingSyncState.objects.get(pk=42)
+        identity = {
+            "billing": 42,
+            "customer_id": 5678,
+            "service_id": 123,
+            "workspace_id": str(self.bill.workspace_id),
+            "reserved_at": state.payload["snapshot_at"],
+        }
+
+        def website(method, url, *, data, **kwargs):
+            self.assertEqual(
+                (method, url), ("POST", "https://sandbox.example/api/hosted/")
+            )
+            payload = loads(
+                data["payload"],
+                key=TEST_PAYMENT_SECRET,
+                salt="weblate.hosted",
+                max_age=300,
+            )
+            if "check_checkout_release" in payload:
+                self.assertEqual(payload, {"check_checkout_release": identity})
+                return httpx2.Response(200, json=PREFLIGHT)
+            request = payload["release_checkout"]
+            snapshot_data = request.pop("snapshot")
+            release_id = request.pop("release_id")
+            self.assertEqual(request, identity)
+            self.assertEqual(snapshot_data["workspace_name"], "Sandbox")
+            self.assertEqual(snapshot_data["payment_ids"], [str(payment.pk)])
+            self.assertNotIn("website_checkout_service", snapshot_data)
+            return httpx2.Response(
+                200,
+                json={
+                    "released": True,
+                    "release_id": release_id,
+                    "billing": 42,
+                    "customer_id": 5678,
+                    "service_id": 123,
+                    "snapshot_at": snapshot_data["snapshot_at"],
+                },
+            )
+
+        self.post.side_effect = post_snapshot
+        with patch("wlhosted.integrations.snapshots.fetch_url", side_effect=website):
+            self.assertEqual(self.run_action("release"), "released")
+        self.assertEqual(authority(self.bill), Authority.LOCAL)
         payment.refresh_from_db()
         self.assertEqual(payment.extra["billing"], 40)
 
@@ -774,6 +1082,88 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
 class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
     databases = "__all__"
 
+    def test_merge_lower_source(self):
+        self.race_merge(40)
+
+    def test_merge_higher_source(self):
+        self.race_merge(43)
+
+    def race_merge(self, source_id):
+        self.setup_checkout(billing_id=42)
+        source = Billing.objects.create(pk=source_id, plan=self.plan)
+        Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PENDING,
+            amount=10,
+            extra={"billing": source.pk},
+        )
+        discovered = Event()
+        committed = Event()
+        observations = []
+
+        def discover(pk):
+            result = candidate_sources(pk)
+            observations.append(result)
+            if not discovered.is_set():
+                discovered.set()
+                self.assertTrue(committed.wait(10))
+            return result
+
+        def reserve():
+            try:
+                with self.assertRaisesMessage(Blocked, "outstanding_payment"):
+                    self.run_action()
+            finally:
+                connections.close_all()
+
+        with (
+            patch(
+                "wlhosted.integrations.checkout.candidate_sources", side_effect=discover
+            ),
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            future = pool.submit(reserve)
+            try:
+                self.assertTrue(discovered.wait(10))
+                merge_billings(source, self.bill, self.user)
+                self.run_action("register")
+            finally:
+                committed.set()
+            future.result(timeout=15)
+        self.assertEqual(
+            observations[:4], [set(), {source_id}, {source_id}, {source_id}]
+        )
+        self.assertFalse(CheckoutReservation.objects.exists())
+
+    def test_concurrent_recovery(self):
+        self.setup_checkout()
+        self.run_action()
+        self.sync()
+        self.post.side_effect = [(200, PREFLIGHT), RetrySnapshot("unknown")]
+        with self.assertRaises(RetrySnapshot):
+            self.run_action("release")
+        barrier = Barrier(2)
+
+        def resolve(payload):
+            barrier.wait(timeout=10)
+            return resolution(payload, "rejected")
+
+        def recover():
+            try:
+                return self.run_action("recover")
+            finally:
+                connections.close_all()
+
+        self.post.side_effect = resolve
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = [pool.submit(recover) for _ in range(2)]
+            for future in results:
+                self.assertEqual(future.result(timeout=20), "release_rejected")
+        self.assertEqual(
+            CheckoutAudit.objects.filter(action="release_rejected").count(), 1
+        )
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
     def test_release_preflight(self):
         self.setup_checkout()
         self.run_action()
@@ -818,7 +1208,7 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
                 self.assertFalse(connections[alias].in_atomic_block)
             with ThreadPoolExecutor(max_workers=1) as pool:
                 pool.submit(change).result(timeout=10)
-            return 200, {"can_release": True}
+            return 200, PREFLIGHT
 
         self.post.reset_mock()
         self.post.side_effect = preflight
@@ -840,7 +1230,9 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
         def respond(payload):
             if "check_checkout_release" in payload:
                 barrier.wait(timeout=10)
-                return 200, {"can_release": True}
+                return 200, PREFLIGHT
+            if "resolve_checkout_release" in payload:
+                return 409, {}
             release_ids.append(payload["release_checkout"]["release_id"])
             return 409, {"error": "checkout_authority_conflict"}
 
