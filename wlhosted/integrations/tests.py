@@ -576,14 +576,19 @@ class PaymentTest(TestCase):
             ("service_conflict", SnapshotError),
         ):
             with self.subTest(error=error):
+                state.association_conflict = False
+                state.save(update_fields=["association_conflict"])
                 fetch.return_value = httpx2.Response(
                     409, json={"error": error, "billing": state.pk}
                 )
                 with self.assertRaises(exception):
                     deliver(state)
+                state.refresh_from_db()
+                self.assertEqual(
+                    state.association_conflict, error != "payment_unavailable"
+                )
+                self.assertIsNone(state.customer_id)
         self.assertEqual(fetch.call_count, 4)
-        state.refresh_from_db()
-        self.assertIsNone(state.customer_id)
 
     @override_settings(
         PAYMENT_SNAPSHOT_ENABLED=True, PAYMENT_SECRET=TEST_PAYMENT_SECRET

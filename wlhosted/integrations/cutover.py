@@ -15,6 +15,7 @@ from django.db.models import Q
 from django.utils import timezone
 from weblate.billing.models import Billing
 
+from wlhosted.integrations.authority import allows_local
 from wlhosted.integrations.billing_evidence import (
     billing_evidence,
     failed_references,
@@ -25,6 +26,14 @@ from wlhosted.integrations.models import (
     BillingSyncState,
     get_billing_owners,
     normalize_payment_pk,
+)
+from wlhosted.integrations.ownership import (
+    WEBSITE_MARKERS,
+    Owner,
+    billing_alias,
+    billing_aliases,
+    excluded_references,
+    ownership,
 )
 from wlhosted.integrations.snapshots import queue_snapshot
 from wlhosted.integrations.utils import get_origin
@@ -103,7 +112,21 @@ def collect_inventory() -> dict[str, Any]:
         for state in states.values()
         if state.pk not in present
     )
+    excluded = excluded_references(
+        {
+            key
+            for row in rows
+            for key in (*row["references"], *row["received"])
+            if normalize_payment_pk(key)
+        }
+    )
     for row in rows:
+        for key in excluded.intersection(row["references"]):
+            row["invalid_sources"].extend(row["references"].pop(key))
+        if excluded.intersection(row["received"]):
+            row["invalid_sources"].append("payment_event")
+            row["received"] = sorted(set(row["received"]) - excluded)
+        row["invalid_sources"] = sorted(set(row["invalid_sources"]))
         state = states.get(row["id"])
         row.update(
             customer_id=state.customer_id if state else None,
@@ -140,25 +163,31 @@ def collect_inventory() -> dict[str, Any]:
         )
         .select_related("customer")
         .order_by("pk")
+        if ownership(payment) == Owner.HOSTED
     ]
+    legacy_ids = set(map(str, settings.PAYMENT_LEGACY_PAYMENT_IDS))
+    legacy_ids -= excluded_references(
+        key for key in legacy_ids if normalize_payment_pk(key)
+    )
     return {
         "version": 3,
         "generated_at": generated.isoformat(),
         "checkout_paused": settings.PAYMENT_CHECKOUT_PAUSED,
         "snapshots_enabled": settings.PAYMENT_SNAPSHOT_ENABLED,
-        "legacy_payment_ids": sorted(map(str, settings.PAYMENT_LEGACY_PAYMENT_IDS)),
+        "legacy_payment_ids": sorted(legacy_ids),
         "billings": rows,
         "outstanding": outstanding,
     }
 
 
 def validate_recovery(
-    billing_id: int,
     pk: UUID,
     reviewed_customer: int,
     row: dict[str, Any],
     claims: dict[str, set[int]],
+    aliases: set[UUID],
 ) -> None:
+    billing_id = row["id"]
     failed = failed_references(set(row["references"]))
     required = required_references(
         row["references"], failed, terminated=row["terminated"]
@@ -168,11 +197,10 @@ def validate_recovery(
         *(normalize_payment_pk(value) for value in required),
         *(normalize_payment_pk(value) for value in row["received"]),
     }
-    processed = Payment.objects.filter(state=Payment.PROCESSED)
+    processed = Payment.objects.filter(state=Payment.PROCESSED).exclude(WEBSITE_MARKERS)
     family = processed.filter(
-        Q(pk__in=explicit)
-        | Q(extra__billing=billing_id)
-        | Q(extra__billing=str(billing_id))
+        Q(pk__in=explicit | aliases)
+        | Q(extra__billing__in=[billing_id, str(billing_id)])
     )
     seen: set[UUID] = set()
     payers = set()
@@ -184,6 +212,8 @@ def validate_recovery(
         seen.update(item[0] for item in relatives)
         for relative, _, payer, extra in relatives:
             tag = extra.get("billing")
+            if billing_alias(tag) == billing_id:
+                raise CommandError(f"Payment {relative}: noncanonical_billing_tag")
             if claims[str(relative)] - {billing_id} or (
                 tag is not None and str(tag) != str(billing_id)
             ):
@@ -232,16 +262,19 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
         if billing.pk in selected:
             row["terminated"] = billing.state == Billing.STATE_TERMINATED
             evidence[billing.pk] = row
+    aliases = billing_aliases(selected)
     messages = []
     for billing_id, pk, payer in pairs:
         billing = locked[billing_id]
+        if not allows_local(billing):
+            raise CommandError("Cannot modify a protected billing.")
         row = evidence[billing_id]
         reference = str(pk)
         if reference not in row["received"] or row["invalid_sources"]:
             raise CommandError(
                 f"Billing {billing_id}: missing or invalid historical evidence for {pk}."
             )
-        validate_recovery(billing_id, pk, payer, row, claims)
+        validate_recovery(pk, payer, row, claims, aliases.get(billing_id, set()))
         if reference in row["references"]:
             messages.append(f"Billing {billing_id}: already recorded {pk}")
             continue

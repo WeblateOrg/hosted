@@ -24,9 +24,11 @@ from wlhosted.integrations.billing_evidence import (
 )
 from wlhosted.integrations.models import (
     BillingSyncState,
+    CheckoutReservation,
     get_billing_owners,
     get_billing_payment_pks,
 )
+from wlhosted.integrations.ownership import excluded_references
 
 LOGGER = logging.getLogger(__name__)
 
@@ -99,6 +101,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
         references = get_billing_payment_pks(
             billing, billing.invoice_set.values_list("payment", flat=True)
         )
+        ids = {str(pk) for pk in references}
         state.payload = {
             "billing": billing.pk,
             "registration": "existing"
@@ -123,7 +126,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
             "administrators": []
             if deleted
             else sorted(str(user.pk) for user in get_billing_owners(billing)),
-            "payment_ids": sorted({str(pk) for pk in references}),
+            "payment_ids": sorted(ids - excluded_references(ids)),
             "usage": {
                 "projects": billing.count_projects,
                 "components": Component.objects.filter(
@@ -135,6 +138,9 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
                 "hosted_words": billing.hosted_words,
             },
         }
+        lock = CheckoutReservation.objects.filter(pk=billing_id).first()
+        if lock:
+            state.payload["website_checkout_service"] = lock.service_id
         state.deleted = deleted
         state.snapshot_at = now
         state.save()
@@ -147,7 +153,7 @@ def post_snapshot(payload: dict[str, object]) -> tuple[int, dict[str, object]]:
     try:
         response = fetch_url(
             "POST",
-            "https://weblate.org/api/hosted/",
+            f"{settings.PAYMENT_WEBSITE_URL.rstrip('/')}/api/hosted/",
             data={
                 "payload": dumps(
                     payload, key=settings.PAYMENT_SECRET, salt="weblate.hosted"
@@ -204,13 +210,19 @@ def delivery_payload(state: BillingSyncState, *, checkout: bool) -> dict[str, ob
     return payload
 
 
-def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
-    payload = delivery_payload(state, checkout=checkout)
+def send_payload(
+    state: BillingSyncState, payload: dict[str, object]
+) -> tuple[dict[str, object], bool]:
+    conflict = False
     status, body = post_snapshot(payload)
     if status == 409:
-        LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
         if body.get("error") == "payment_unavailable":
             raise RetrySnapshot("Historical payment unavailable")
+        conflict = True
+        BillingSyncState.objects.filter(
+            pk=state.pk, snapshot_at=state.snapshot_at
+        ).update(association_conflict=True)
+        LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
         # This conflict is specific to an already linked service, including
         # first registrations whose success acknowledgement was lost.
         conflict_customer = body.get("customer_id")
@@ -223,6 +235,21 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
+    return body, conflict
+
+
+def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
+    payload = delivery_payload(state, checkout=checkout)
+    if "website_checkout_service" in payload:
+        from wlhosted.integrations.releases import release_snapshot  # noqa: PLC0415
+
+        lock = CheckoutReservation.objects.filter(pk=state.pk).first()
+        if not lock or lock.service_id != payload["website_checkout_service"]:
+            raise SnapshotError("Stale reservation")
+        if lock.release_id:
+            release_snapshot(state, lock, resolve=True)
+            return lock.customer_id
+    body, conflict = send_payload(state, payload)
     if body.get("deleted") is True:
         if (
             payload.get("registration") != "if_present"
@@ -262,12 +289,27 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
         raise SnapshotError("Invalid Hosted snapshot acknowledgement")
     with transaction.atomic():
         current = BillingSyncState.objects.select_for_update().get(pk=state.pk)
-        if current.acknowledged_at == timestamp and current.customer_id != customer:
+        if current.acknowledged_at == timestamp and (
+            current.customer_id != customer or current.service_id not in {None, service}
+        ):
             raise SnapshotError("Conflicting website acknowledgements")
         if not current.acknowledged_at or timestamp > current.acknowledged_at:
+            current.association_conflict = conflict or current.service_id not in {
+                None,
+                service,
+            }
+            if not current.service_id:
+                current.service_id = service
             current.acknowledged_at = timestamp
             current.customer_id = customer
-            current.save(update_fields=["acknowledged_at", "customer_id"])
+            current.save(
+                update_fields=[
+                    "acknowledged_at",
+                    "customer_id",
+                    "service_id",
+                    "association_conflict",
+                ]
+            )
         if current.customer_id is None:
             raise SnapshotError("Missing acknowledged customer")
         return current.customer_id

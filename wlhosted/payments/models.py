@@ -313,6 +313,7 @@ class Payment(models.Model):
             language = "en"
         return settings.PAYMENT_REDIRECT_URL.format(language=language, uuid=self.uuid)
 
+    @transaction.atomic
     def repeat_payment(
         self,
         skip_previous: bool = False,
@@ -322,6 +323,15 @@ class Payment(models.Model):
         amount_fixed: bool | None = None,
         **kwargs,
     ):
+        from wlhosted.integrations.authority import local_target  # noqa: PLC0415
+        from wlhosted.integrations.ownership import Owner, ownership  # noqa: PLC0415
+
+        if (
+            ownership(self) != Owner.HOSTED
+            or not local_target({**self.extra, **kwargs})
+            or {"hosted_billing", "hosted_checkout"}.intersection(kwargs)
+        ):
+            return False
         # Check if backend is still valid
         from wlhosted.payments.backends import get_backend  # noqa: PLC0415
 
@@ -334,6 +344,9 @@ class Payment(models.Model):
             description = self.description
 
         with transaction.atomic(using="payments_db"):
+            current = Payment.objects.select_for_update().get(pk=self.pk)
+            if current.extra != self.extra or current.customer_id != self.customer_id:
+                return False
             # Check for failed payments
             previous = Payment.objects.filter(repeat=self)
             if not skip_previous and previous.exists():
@@ -366,7 +379,20 @@ class Payment(models.Model):
             )
 
     def trigger_remotely(self) -> None:
-        # Trigger payment processing remotely
+        from wlhosted.integrations.authority import local_target  # noqa: PLC0415
+        from wlhosted.integrations.ownership import Owner, ownership  # noqa: PLC0415
+
+        # A committed NEW payment blocks reservation throughout remote initiation.
+        with transaction.atomic(), transaction.atomic(using="payments_db"):
+            if ownership(self) != Owner.HOSTED or not local_target(self.extra):
+                return
+            fresh = Payment.objects.select_for_update().get(pk=self.pk)
+            if (
+                fresh.extra != self.extra
+                or fresh.state != Payment.NEW
+                or fresh.customer_id != self.customer_id
+            ):
+                return
         response = fetch_url(
             "POST",
             self.get_payment_url(),

@@ -12,6 +12,7 @@ from django.db.models import Prefetch, prefetch_related_objects
 from weblate.billing.models import Billing, BillingEvent, BillingLog
 
 from wlhosted.integrations.models import normalize_payment_pk
+from wlhosted.integrations.ownership import WEBSITE_MARKERS
 from wlhosted.payments.models import Payment
 
 
@@ -100,6 +101,7 @@ def failed_references(keys: set[str]) -> set[str]:
         for pk in Payment.objects.filter(
             pk__in=batch, state__in=(Payment.REJECTED, Payment.CANCELLED)
         )
+        .exclude(WEBSITE_MARKERS)
         .order_by()
         .values_list("pk", flat=True)
     }

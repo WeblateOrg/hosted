@@ -16,7 +16,19 @@ from weblate.billing.models import (
     get_plan_change_log_details,
 )
 
-from wlhosted.integrations.models import BillingEntitlementState
+from wlhosted.integrations.authority import Authority, authority, lock_service
+from wlhosted.integrations.checkout import (
+    Blocked,
+    audit,
+    check_obligations,
+    lock_billing_family,
+)
+from wlhosted.integrations.models import (
+    BillingEntitlementState,
+    CheckoutAudit,
+    CheckoutReservation,
+)
+from wlhosted.integrations.snapshots import queue_snapshot
 
 ENTITLEMENT_SALT = "weblate.hosted.entitlement"
 # fromisoformat accepts arbitrary date/time separators and normalizes offset
@@ -139,6 +151,56 @@ def matches_entitlement(
     )
 
 
+def check_reservation(
+    billing: Billing,
+    current: BillingEntitlementState | None,
+    payload: dict,
+    paid_until: datetime | None,
+) -> CheckoutReservation | None:
+    if current is None:
+        lock_service(payload["service"])
+        if (
+            BillingEntitlementState.objects.filter(service_id=payload["service"])
+            .exclude(pk=billing.pk)
+            .exists()
+        ):
+            raise EntitlementError("service_conflict", 409)
+    lock = CheckoutReservation.objects.select_for_update().filter(pk=billing.pk).first()
+    if (
+        not lock
+        and current is None
+        and (
+            CheckoutAudit.objects.filter(
+                billing_id=billing.pk, action="released"
+            ).exists()
+            or CheckoutReservation.objects.filter(
+                service_id=payload["service"]
+            ).exists()
+        )
+    ):
+        raise EntitlementError("service_conflict", 409)
+    if lock:
+        if (
+            lock.service_id != payload["service"]
+            or authority(billing) == Authority.INCONSISTENT
+        ):
+            raise EntitlementError("service_conflict", 409)
+        if current is None:
+            if (lock.first_purchase or billing.is_trial or billing.is_libre) and (
+                payload["state"] != "active"
+                or not paid_until
+                or paid_until <= timezone.now()
+            ):
+                raise EntitlementError("invalid_paid_until")
+            try:
+                with transaction.atomic(using="payments_db"):
+                    check_obligations(billing, lock.customer_id, transferring=True)
+            except Blocked as exc:
+                raise EntitlementError("outstanding_payment", 409) from exc
+            audit(lock, "external", f"revision {payload['revision']}")
+    return lock
+
+
 @transaction.atomic
 def apply_entitlement(payload: dict) -> str:
     paid_until = validate_entitlement(payload)
@@ -149,11 +211,9 @@ def apply_entitlement(payload: dict) -> str:
     )
     # The parent lock also serializes first deliveries before a state row exists.
     try:
-        billing = (
-            Billing.objects.select_related("plan")
-            .select_for_update(of=("self",))
-            .get(pk=payload["billing"])
-        )
+        billing = lock_billing_family(payload["billing"])
+    except Blocked as error:
+        raise EntitlementError("merge_history_changed", 503) from error
     except Billing.DoesNotExist as error:
         raise EntitlementError("unknown_billing", 404) from error
     current = (
@@ -161,6 +221,7 @@ def apply_entitlement(payload: dict) -> str:
         .filter(pk=billing.pk)
         .first()
     )
+    lock = check_reservation(billing, current, payload, paid_until)
     if current is not None:
         if payload["revision"] < current.revision:
             raise EntitlementError("stale_revision", 409, current.revision)
@@ -169,6 +230,8 @@ def apply_entitlement(payload: dict) -> str:
                 raise EntitlementError("revision_conflict", 409, current.revision)
             if not matches_entitlement(billing, current, state, paid_until):
                 raise EntitlementError("entitlement_drift", 409, current.revision)
+            if lock:
+                queue_snapshot(billing.pk)
             return "unchanged"
         if current.service_id != payload["service"]:
             raise EntitlementError("service_conflict", 409, current.revision)
@@ -188,5 +251,6 @@ def apply_entitlement(payload: dict) -> str:
     current.revision = payload["revision"]
     current.payload = payload
     current.applied_at = timezone.now()
+    # The billing save queues the external snapshot on commit.
     current.save()
     return "applied"
