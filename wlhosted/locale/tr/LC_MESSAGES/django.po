@@ -19,7 +19,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-11 22:03-0600\n"
-"PO-Revision-Date: 2026-12-05 09:24+0000\n"
+"PO-Revision-Date: 2026-12-18 17:05+0000\n"
 "Last-Translator: Kaya Zeren <kayazeren@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/weblate/hosted/"
 "tr/>\n"
@@ -28,7 +28,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.12.2.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: wlhosted/integrations/forms.py:79
 msgid "E-mail"
@@ -54,17 +54,17 @@ msgstr "Yeni fatura tarifesi oluştur"
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
+"Fatura müşterisi doğrulanamadı. Lütfen bu faturayı bir süre sonra yeniden "
+"deneyin."
 
 #: wlhosted/integrations/forms.py:154
 msgid "You cannot manage this billing."
-msgstr ""
+msgstr "Bu faturayı yönetemezsiniz."
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "Ödemeler geçici olarak yapılamıyor."
+msgstr "Yeni Hosted ödemeleri geçici olarak yapılamıyor."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -235,15 +235,15 @@ msgstr "Ödeme kartı"
 
 #: wlhosted/payments/models.py:81
 msgid "PDF + XML"
-msgstr ""
+msgstr "PDF + XML"
 
 #: wlhosted/payments/models.py:82
 msgid "PDF only"
-msgstr ""
+msgstr "Yalnızca PDF"
 
 #: wlhosted/payments/models.py:83
 msgid "XML only"
-msgstr ""
+msgstr "Yalnızca XML"
 
 #: wlhosted/payments/models.py:92
 msgid "European VAT ID"
