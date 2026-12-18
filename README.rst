@@ -591,14 +591,20 @@ can still identify a historical initial purchase.
 
 Hosted also holds an accepted payment when the billing is linked to a
 different, verified Hosted customer. Compare both customer records with
-the website association and provider evidence. The worker skips held
-payments even after synchronization changes the association. Resolve them
-manually using the outstanding inventory.
+the website association and provider evidence.
 
-If the association is missing, disputed or points to an unavailable customer,
-the worker leaves the payment accepted and retries automatically. Check
-the latest snapshot acknowledgement and run ``weblate sync_hosted_billings 42``
-for the affected billing. Verify settlement on the next worker run.
+If the association is missing, disputed or points to an unavailable
+customer, check the payment in the outstanding inventory.
+
+* **Held payments** (``reconciliation_required: true``) require manual
+  reconciliation. The worker skips them even after synchronization
+  corrects the association.
+* **Unflagged payments** are eligible for automatic retry when
+  ``hosted_reconciliation_required`` is absent or false in ``Payment.extra``.
+  Check the latest snapshot acknowledgement and run
+  ``weblate sync_hosted_billings 42`` with the affected billing ID.
+  Once the association matches the payer, verify settlement on the next
+  worker run.
 
 The rejection worker and browser return both lock the Hosted billing
 before the shared payment. If the Hosted log committed but writing the
