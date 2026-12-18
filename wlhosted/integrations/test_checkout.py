@@ -51,7 +51,7 @@ from wlhosted.integrations.models import (
     add_billing_owner,
     handle_received_payment,
 )
-from wlhosted.integrations.ownership import payment_billing_id
+from wlhosted.integrations.ownership import billing_aliases, payment_billing_id
 from wlhosted.integrations.releases import send_release
 from wlhosted.integrations.snapshots import (
     RetrySnapshot,
@@ -768,6 +768,50 @@ class ReleaseRecoveryTest(CheckoutFixture, TestCase):
         self.assertEqual(CheckoutReservation.objects.get().release_id, lock.release_id)
         self.assertEqual(authority(self.bill), Authority.INCONSISTENT)
 
+    def test_recover_deleted_billing(self):
+        lock = self.pending()
+        pk = self.bill.pk
+        self.bill.delete()
+        self.assertFalse(Billing.objects.filter(pk=pk).exists())
+        self.assertEqual(
+            operate("status", pk, 123, "", apply=False)["status"], "deleted"
+        )
+        self.assertEqual(
+            operate("recover", pk, 123, REASON, apply=False)["status"], "would_recover"
+        )
+        self.post.assert_not_called()
+        self.post.side_effect = lambda payload: resolution(payload, "released")
+        for _ in range(2):
+            out = StringIO()
+            call_command(
+                "hosted_checkout",
+                "recover",
+                "--billing",
+                str(pk),
+                "--service",
+                "123",
+                "--reason",
+                REASON,
+                "--format=json",
+                "--apply",
+                stdout=out,
+            )
+            result = json.loads(out.getvalue())
+            self.assertEqual(result["status"], "release_pending")
+            self.assertEqual(result["release_id"], str(lock.release_id))
+        data = self.post.call_args.args[0]["resolve_checkout_release"]
+        self.assertTrue(data["snapshot"]["deleted"])
+        self.assertEqual(data["snapshot"]["administrators"], [])
+        self.assertEqual(data["snapshot"]["website_checkout_service"], 123)
+        self.assertEqual(
+            CheckoutAudit.objects.filter(action="release_deleted").count(), 1
+        )
+        self.post.reset_mock()
+        BillingSyncState.objects.filter(pk=pk).delete()
+        with self.assertRaisesMessage(Blocked, "missing_release_snapshot"):
+            operate("recover", pk, 123, REASON, apply=True)
+        self.post.assert_not_called()
+
     def test_failed_recovery_command(self):
         lock = self.pending()
         self.post.side_effect = RetrySnapshot("timeout")
@@ -936,6 +980,137 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
             with self.subTest(tag=invalid):
                 self.assertIsNone(payment_billing_id(invalid))
 
+    def test_batch_alias_lookup(self):
+        other = Billing.objects.create(pk=43, plan=self.plan)
+        pairs = []
+        for bill in (self.bill, other):
+            receipt = Payment.objects.create(
+                customer=self.customer, state=Payment.PROCESSED, amount=10, extra={}
+            )
+            bill.billinglog_set.create(
+                event=core.BillingEvent.PAYMENT,
+                details={"payment_id": str(receipt.pk)},
+                user=self.user,
+            )
+            pairs.append((bill.pk, receipt.pk, self.customer.pk))
+        with patch(
+            "wlhosted.integrations.cutover.billing_aliases", wraps=billing_aliases
+        ) as lookup:
+            self.assertEqual(len(recover(pairs, apply=False)), 2)
+            lookup.assert_called_once_with({42, 43})
+        Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PROCESSED,
+            amount=10,
+            extra={"billing": "00000000043"},
+        )
+        with self.assertRaisesMessage(CommandError, "noncanonical_billing_tag"):
+            recover(pairs, apply=True)
+        self.bill.refresh_from_db()
+        self.assertFalse(self.bill.payment.get("all"))
+        self.assertEqual(self.run_action(apply=False), "would_reserve")
+        Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PENDING,
+            amount=10,
+            extra={"billing": "042"},
+        )
+        with self.assertRaisesMessage(Blocked, "noncanonical_billing_tag"):
+            self.run_action()
+
+    def test_malformed_acceptance(self):
+        tags: tuple[object, ...] = (
+            None,
+            False,
+            {},
+            [],
+            "bad",
+            "00000000042",
+            0,
+            -1,
+            2**31,
+        )
+        for tag in tags:
+            with self.subTest(tag=tag):
+                extra = {"billing": tag, "period": "m"}
+                payment = Payment.objects.create(
+                    customer=self.customer,
+                    amount=10,
+                    state=Payment.ACCEPTED,
+                    extra=extra,
+                )
+                with self.assertLogs(
+                    "wlhosted.integrations.models", level="WARNING"
+                ) as logged:
+                    pending_payments()
+                self.assertIn("invalid billing tag", logged.output[0])
+                self.assertNotIn(str(payment.pk), logged.output[0])
+                payment.refresh_from_db()
+                self.assertEqual(payment.state, Payment.ACCEPTED)
+                self.assertEqual(
+                    payment.extra, {**extra, "hosted_reconciliation_required": True}
+                )
+        with patch("wlhosted.integrations.tasks.handle_received_payment") as settle:
+            pending_payments()
+            settle.assert_not_called()
+        self.assertTrue(
+            all(item["reconciliation_required"] for item in inventory()["outstanding"])
+        )
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(HostedSettlement.objects.exists())
+        self.bill.refresh_from_db()
+        self.assertTrue(self.bill.is_trial)
+
+    def test_stale_malformed_acceptance(self):
+        payment = Payment.objects.create(
+            customer=self.customer,
+            amount=10,
+            state=Payment.ACCEPTED,
+            extra={"billing": True},
+        )
+        for changes in (
+            {"state": Payment.REJECTED},
+            {"extra": {"billing": 1}},
+            {"extra": {"hosted_checkout": True, "hosted_billing": 42, "service": 123}},
+        ):
+            with self.subTest(changes=changes):
+                Payment.objects.filter(pk=payment.pk).update(
+                    **{"state": Payment.ACCEPTED, "extra": payment.extra, **changes}
+                )
+                self.assertIsNone(handle_received_payment(payment))
+                self.assertNotIn(
+                    "hosted_reconciliation_required",
+                    Payment.objects.get(pk=payment.pk).extra,
+                )
+        self.assertFalse(HostedSettlement.objects.exists())
+
+    def test_malformed_rejection(self):
+        tags: tuple[object, ...] = (None, True, [], "bad", "00000000042")
+        for tag in tags:
+            with self.subTest(tag=tag):
+                payment = Payment.objects.create(
+                    customer=self.customer,
+                    amount=10,
+                    state=Payment.REJECTED,
+                    extra={"billing": tag},
+                )
+                with self.assertLogs(
+                    "wlhosted.integrations.models", level="ERROR"
+                ) as logged:
+                    pending_payments()
+                    pending_payments()
+                self.assertEqual(len(logged.output), 1)
+                self.assertIn("invalid billing tag", logged.output[0])
+                self.assertNotIn(str(payment.pk), logged.output[0])
+                payment.refresh_from_db()
+                self.assertTrue(payment.extra["billing_rejection_logged"])
+                self.assertEqual(payment.extra["billing"], tag)
+        self.assertFalse(
+            self.bill.billinglog_set.filter(
+                event=core.BillingEvent.PAYMENT_REJECTED
+            ).exists()
+        )
+
     def test_noncanonical_obligations(self):
         other = Customer.objects.create(origin=get_origin(), user_id=-1)
         payment = Payment.objects.create(
@@ -948,6 +1123,8 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
         for tag, state, payer, held in (
             ("042", Payment.NEW, self.customer, False),
             ("0000000042", Payment.PENDING, self.customer, False),
+            ("00000000042", Payment.PENDING, self.customer, False),
+            ("\u0660" * 5000 + "42", Payment.PROCESSED, self.customer, False),
             ("\uff14\uff12", Payment.ACCEPTED, other, False),
             ("\u06604\u0662", Payment.PROCESSED, self.customer, False),
             ("042", Payment.ACCEPTED, self.customer, True),
@@ -1005,7 +1182,7 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
 
     def test_alias_cannot_prove_merge(self):
         self.merge(40, 42)
-        self.purchase("040")
+        self.purchase("00000000040")
         with self.assertRaisesMessage(Blocked, "noncanonical_billing_tag"):
             self.run_action()
 
@@ -1022,7 +1199,7 @@ class MergedCheckoutTest(CheckoutFixture, TestCase):
             customer=self.customer,
             state=Payment.PROCESSED,
             amount=10,
-            extra={"billing": "042"},
+            extra={"billing": "00000000042"},
         )
         for apply in (False, True):
             with (

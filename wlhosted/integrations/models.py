@@ -293,7 +293,12 @@ def rejected_payment_billing(
     reference = hashlib.sha256(payment.pk.bytes).hexdigest()[:16]
     logger = logging.getLogger(__name__)
     if billing is None:
-        logger.info("Rejected Hosted payment %s: billing deleted or missing", reference)
+        if payment_billing_id(payment.extra["billing"]) is None:
+            logger.error("Rejected Hosted payment %s: invalid billing tag", reference)
+        else:
+            logger.info(
+                "Rejected Hosted payment %s: billing deleted or missing", reference
+            )
         return None
     if not legacy_payment(payment):
         if state and state.deleted:
@@ -323,9 +328,7 @@ def log_rejected_payment(
         billing = None
         state = None
         target = payment_billing_id(payment.extra.get("billing"))
-        if "billing" in payment.extra:
-            if target is None:
-                return None
+        if target is not None:
             billing = (
                 Billing.objects.select_for_update(of=("self",))
                 .select_related("plan")
@@ -345,11 +348,11 @@ def log_rejected_payment(
             or ownership(fresh) != Owner.HOSTED
             or fresh.customer_id != payment.customer_id
             or fresh.customer.origin != get_origin()
+            or ("billing" in fresh.extra) != ("billing" in payment.extra)
+            or type(fresh.extra.get("billing"))
+            is not type(payment.extra.get("billing"))
             or fresh.extra.get("billing") != payment.extra.get("billing")
-            or (
-                "billing" in fresh.extra
-                and payment_billing_id(fresh.extra["billing"]) is None
-            )
+            or (user is not None and "billing" in fresh.extra and target is None)
             or (user is not None and not can_access_payment(user, fresh))
         ):
             return None
@@ -397,6 +400,16 @@ def record_billing_payment(billing: Billing, payment: Payment) -> None:
     billing.payment.setdefault("all", []).append(payment.pk)
 
 
+def hold_accepted_payment(payment: Payment, reason: str) -> None:
+    payment.extra = {**payment.extra, "hosted_reconciliation_required": True}
+    payment.save(update_fields=["extra"])
+    logging.getLogger(__name__).warning(
+        "Review payment received for %s (reference %s)",
+        reason,
+        hashlib.sha256(payment.pk.bytes).hexdigest()[:16],
+    )
+
+
 @transaction.atomic(using="payments_db")
 def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0911
     """
@@ -412,17 +425,22 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
     target = payment_billing_id(payment.extra.get("billing"))
     with transaction.atomic():
         billing = None
-        if "billing" in payment.extra:
-            if target is None:
-                return None
+        if target is not None:
             billing = Billing.objects.select_for_update().filter(pk=target).first()
         fresh = Payment.objects.select_for_update().get(pk=payment.pk)
         if (
             fresh.state != Payment.ACCEPTED
             or ownership(fresh) != Owner.HOSTED
+            or fresh.customer_id != payment.customer_id
+            or fresh.customer.origin != get_origin()
             or fresh.extra != payment.extra
+            or payment_billing_id(fresh.extra.get("billing")) != target
             or fresh.extra.get("hosted_reconciliation_required")
         ):
+            return None
+        if "billing" in fresh.extra and target is None:
+            hold_accepted_payment(fresh, "invalid billing tag")
+            payment.extra = fresh.extra
             return None
         receipt = HostedSettlement.objects.filter(pk=fresh.pk).first()
         if receipt:
@@ -434,12 +452,8 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
         elif "billing" in fresh.extra and (
             billing is None or not allows_local(billing)
         ):
-            fresh.extra = {**fresh.extra, "hosted_reconciliation_required": True}
-            fresh.save(update_fields=["extra"])
+            hold_accepted_payment(fresh, "protected or missing billing")
             payment.extra = fresh.extra
-            logging.getLogger(__name__).warning(
-                "Review payment received for protected or missing billing",
-            )
             return None
         else:
             if not matches_billing_customer(fresh):

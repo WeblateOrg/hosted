@@ -213,7 +213,7 @@ def apply_entitlement(payload: dict) -> str:
     try:
         billing = lock_billing_family(payload["billing"])
     except Blocked as error:
-        raise EntitlementError("merge_history_changed", 409) from error
+        raise EntitlementError("merge_history_changed", 503) from error
     except Billing.DoesNotExist as error:
         raise EntitlementError("unknown_billing", 404) from error
     current = (

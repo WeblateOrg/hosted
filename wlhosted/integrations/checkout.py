@@ -32,6 +32,7 @@ from wlhosted.integrations.models import (
 )
 from wlhosted.integrations.ownership import (
     Owner,
+    billing_alias,
     billing_payments,
     ownership,
     payment_billing_id,
@@ -237,7 +238,7 @@ def obligation_payments(
 ) -> QuerySet[Payment]:
     tags = [*ids, *map(str, ids)]
     matches = (
-        billing_payments(ids, include_repeats=True)
+        billing_payments(ids)
         | Q(extra__hosted_billing__in=tags)
         | Q(pk__in=refs)
         | Q(repeat_id__in=refs)
@@ -266,11 +267,11 @@ def obligation_payments(
 
 
 def obligation_billing(tag: object, ids: set[int]) -> int:
+    if billing_alias(tag) in ids:
+        raise Blocked("noncanonical_billing_tag")
     pk = payment_billing_id(tag)
     if pk is None or pk not in ids:
         raise Blocked("payer_conflict")
-    if str(tag) != str(pk):
-        raise Blocked("noncanonical_billing_tag")
     return pk
 
 
@@ -588,7 +589,11 @@ def process_release(lock: CheckoutReservation, *, recover: bool, apply: bool) ->
         raise Blocked("missing_pending_release")
     if not apply:
         return "would_recover" if recover else "release_pending"
-    state = BillingSyncState.objects.get(pk=lock.billing_id)
+    state = BillingSyncState.objects.filter(pk=lock.billing_id).first()
+    if not state or (
+        not state.deleted and not Billing.objects.filter(pk=lock.billing_id).exists()
+    ):
+        raise Blocked("missing_release_snapshot")
     return release_snapshot(state, lock, resolve=recover or confirmed(lock.release_id))
 
 
@@ -642,9 +647,14 @@ def release_status(pk: int) -> dict[str, object]:
 def operate(
     action: str, pk: int, service: int, reason: str, *, apply: bool
 ) -> dict[str, Any]:
-    billing = Billing.objects.get(pk=pk)
     if action == "status":
-        result = str(authority(billing))
+        billing = Billing.objects.filter(pk=pk).first()
+        if billing:
+            result = str(authority(billing))
+        elif BillingSyncState.objects.filter(pk=pk, deleted=True).exists():
+            result = "deleted"
+        else:
+            raise Billing.DoesNotExist
     else:
         if (
             not reason.strip()
@@ -660,7 +670,7 @@ def operate(
         ):
             raise Blocked("disabled")
         if action == "register":
-            result = register(billing, reason, apply=apply)
+            result = register(Billing.objects.get(pk=pk), reason, apply=apply)
         elif action == "recover":
             lock = recovery_request(pk, service, reason, apply=apply)
             result = process_release(lock, recover=True, apply=apply)
