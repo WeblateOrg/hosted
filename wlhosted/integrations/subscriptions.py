@@ -28,6 +28,8 @@ from wlhosted.integrations.ownership import excluded_references
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from django.db.models import QuerySet
+
 BATCH_SIZE = 200
 LEGACY_PAYMENT_PREFIXES: dict[int, str] = {
     BillingEvent.PAYMENT_INITIATED: "Payment initiated via ",
@@ -207,11 +209,29 @@ def billing_record(billing: Billing, sync: BillingSyncState | None) -> dict[str,
     }
 
 
+def with_subscription_history(billings: QuerySet[Billing]) -> QuerySet[Billing]:
+    return billings.prefetch_related(
+        Prefetch(
+            "invoice_set",
+            queryset=Invoice.objects.order_by("start", "end", "pk"),
+        ),
+        Prefetch(
+            "billinglog_set",
+            queryset=BillingLog.objects.filter(
+                Q(event__in=EVENTS)
+                | Q(event=BillingEvent.REMOVED, summary="Terminated billing")
+            ).order_by("timestamp", "pk"),
+        ),
+    )
+
+
 def subscription_export(billing_ids: list[int]) -> Iterator[str]:
     """Stream a single JSON document within the Hosted read transaction."""
     with consistent_read():
         generated = timezone.now()
-        billings = Billing.objects.select_related("plan").order_by("pk")
+        billings = with_subscription_history(
+            Billing.objects.select_related("plan").order_by("pk")
+        )
         if billing_ids:
             billings = billings.filter(pk__in=billing_ids)
             missing = set(billing_ids).difference(billings.values_list("pk", flat=True))
@@ -229,19 +249,6 @@ def subscription_export(billing_ids: list[int]) -> Iterator[str]:
             yield f'"{key}": {json.dumps(value, sort_keys=True)},'
         yield '"billings": ['
         separator = ""
-        billings = billings.prefetch_related(
-            Prefetch(
-                "invoice_set",
-                queryset=Invoice.objects.order_by("start", "end", "pk"),
-            ),
-            Prefetch(
-                "billinglog_set",
-                queryset=BillingLog.objects.filter(
-                    Q(event__in=EVENTS)
-                    | Q(event=BillingEvent.REMOVED, summary="Terminated billing")
-                ).order_by("timestamp", "pk"),
-            ),
-        )
         for batch in batched(billings.iterator(chunk_size=BATCH_SIZE), BATCH_SIZE):
             states = BillingSyncState.objects.defer("payload").in_bulk(
                 [bill.pk for bill in batch]
