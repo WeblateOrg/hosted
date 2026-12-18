@@ -551,7 +551,23 @@ Check the full subscription export for conflicting destinations, missing
 identifiers, remaining source history and customer mismatches. An emptied
 source can retain documented rejected attempts only if they are final and
 require no review. Reconcile outstanding payments on every source before
-reservation. Hosted checks the evidence again on first entitlement delivery.
+reservation. Hosted checks the evidence again on first entitlement delivery
+and during release preparation and confirmation.
+
+For a missing source, verify the retained deletion snapshot for the same
+billing and customer, or find a processed payment tagged with the source
+ID in the destination's payment, invoice or receipt references. Proof for
+40 follows the documented path through 41 to 42. A separate missing source
+merged into 42 needs independent proof. A merge event alone cannot establish
+that a deleted billing had no commercial history. Resolve
+``unverified_merge_source`` by investigating the original transfer and
+recovering the missing records. Contradictory deletion or payer evidence
+blocks the transition even when a transferred payment exists.
+
+The rejection worker and browser return both lock the Hosted billing
+before the shared payment. If the Hosted log committed but writing the
+payment marker failed, rerun the worker. It checks for the existing log
+before recording the rejection.
 
 Every reserved snapshot on ``POST /api/hosted/`` includes the positive JSON
 integer ``"website_checkout_service": 123`` (maximum 2147483647). Unreserved
@@ -741,7 +757,7 @@ clear a release UUID manually or modify payment tags to force a transition.
 Website recovery contract and integration tests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Implement ``resolve_checkout_release`` on the same signed endpoint with
+Hosted sends ``resolve_checkout_release`` to the same signed endpoint with
 the ``weblate.hosted`` salt. It takes the same fields as ``release_checkout``.
 Its complete snapshot **retains** ``website_checkout_service``. The original
 ``reserved_at`` and release UUID remain fixed across newer snapshots. On
@@ -789,17 +805,28 @@ website acceptance and Hosted confirmation. Match the fixtures in
 ``ReleaseRecoveryTest`` and ``ConcurrentCheckoutTest``.
 
 Website PR `#4792 <https://github.com/WeblateOrg/website/pull/4792>`_
-at ``f330586ca`` lacks recovery and checks only destination tags during
-release. Validate historical tags and source obligations in both financial
-checks using the verified reconstruction's ``merged_billings`` for the same
-billing, service and customer. Exercise 40 into 41 into 42 with an unchanged
-processed payment tagged 40. Confirm a pending source obligation blocks
-release, settle it and repeat with a fresh request. Use a named workspace
-(the website rejects an empty workspace name). Synchronize and acknowledge
-a fresh reserved snapshot so the website has the reservation payment IDs.
-Match Hosted ``test_merged_release_contract`` against the website's
-``MergedReleaseTest`` and replay the final signed request. Verify a single
-receipt and an unchanged historical billing tag.
+includes historical merge validation as of ``cc691ac40``. The website
+checks source tags and obligations against the verified reconstruction's
+``merged_billings`` for the same billing, workspace, service and customer.
+Synchronize and acknowledge a fresh reserved snapshot so the website has
+the reservation payment IDs. Deploy the website recovery migration and
+handler as well. Merge validation alone does not provide recovery.
+
+Run the paired test from Hosted with both development environments installed.
+It uses the website's Django test database and synthetic signed requests.
+The first command group captures real website responses for a 40 to 41 to
+42 transfer. The Hosted test compares its outgoing requests and validates
+the responses, including duplicate delivery and all four recovery decisions.
+A website missing recovery support will fail this readiness check.
+
+.. code-block:: console
+
+   export HOSTED_RELEASE_CONTRACT="$(mktemp)"
+   script="$PWD/scripts/website_release_contract.py"
+   (cd ../website-checkout && env -u CI_DATABASE DJANGO_SETTINGS_MODULE=weblate_web.settings_test PYTHONPATH="$PWD" .venv/bin/python -m pytest --no-cov -c pyproject.toml "$script::WebsiteReleaseContract::test_contract") &&
+     uv run pytest wlhosted/integrations/test_checkout.py::WebsiteContractTest
+   rm -f "$HOSTED_RELEASE_CONTRACT"
+   unset HOSTED_RELEASE_CONTRACT
 
 Production activation requires step 07 recurring and cancellation migration,
 reviewed financial evidence, completed cross-repository tests and explicit
