@@ -281,6 +281,7 @@ zip-safe = true
 hosted = "hosted"
 
 [tool.setuptools.packages.find]
+include = ["wlhosted", "wlhosted.*"]
 namespaces = true
 
 [tool.tomlsort]
