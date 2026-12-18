@@ -30,9 +30,9 @@ from wlhosted.integrations.models import (
 from wlhosted.integrations.ownership import (
     WEBSITE_MARKERS,
     Owner,
-    billing_payments,
+    billing_alias,
+    billing_aliases,
     excluded_references,
-    noncanonical_tag,
     ownership,
 )
 from wlhosted.integrations.snapshots import queue_snapshot
@@ -181,12 +181,13 @@ def collect_inventory() -> dict[str, Any]:
 
 
 def validate_recovery(
-    billing_id: int,
     pk: UUID,
     reviewed_customer: int,
     row: dict[str, Any],
     claims: dict[str, set[int]],
+    aliases: set[UUID],
 ) -> None:
+    billing_id = row["id"]
     failed = failed_references(set(row["references"]))
     required = required_references(
         row["references"], failed, terminated=row["terminated"]
@@ -197,7 +198,10 @@ def validate_recovery(
         *(normalize_payment_pk(value) for value in row["received"]),
     }
     processed = Payment.objects.filter(state=Payment.PROCESSED).exclude(WEBSITE_MARKERS)
-    family = processed.filter(Q(pk__in=explicit) | billing_payments({billing_id}))
+    family = processed.filter(
+        Q(pk__in=explicit | aliases)
+        | Q(extra__billing__in=[billing_id, str(billing_id)])
+    )
     seen: set[UUID] = set()
     payers = set()
     while relatives := list(
@@ -208,7 +212,7 @@ def validate_recovery(
         seen.update(item[0] for item in relatives)
         for relative, _, payer, extra in relatives:
             tag = extra.get("billing")
-            if noncanonical_tag(tag, {billing_id}):
+            if billing_alias(tag) == billing_id:
                 raise CommandError(f"Payment {relative}: noncanonical_billing_tag")
             if claims[str(relative)] - {billing_id} or (
                 tag is not None and str(tag) != str(billing_id)
@@ -258,6 +262,7 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
         if billing.pk in selected:
             row["terminated"] = billing.state == Billing.STATE_TERMINATED
             evidence[billing.pk] = row
+    aliases = billing_aliases(selected)
     messages = []
     for billing_id, pk, payer in pairs:
         billing = locked[billing_id]
@@ -269,7 +274,7 @@ def recover(pairs: list[tuple[int, UUID, int]], *, apply: bool) -> list[str]:
             raise CommandError(
                 f"Billing {billing_id}: missing or invalid historical evidence for {pk}."
             )
-        validate_recovery(billing_id, pk, payer, row, claims)
+        validate_recovery(pk, payer, row, claims, aliases.get(billing_id, set()))
         if reference in row["references"]:
             messages.append(f"Billing {billing_id}: already recorded {pk}")
             continue
