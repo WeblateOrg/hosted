@@ -584,6 +584,76 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertEqual(row["references"], {})
         self.assertTrue(row["invalid_sources"])
 
+    def test_confirmed_customer_mismatch(self):
+        form = self.form()
+        self.assertTrue(form.is_valid())
+        payment = form.create_payment(self.user)
+        Payment.objects.filter(pk=payment.pk).update(state=Payment.ACCEPTED)
+        other = Customer.objects.create(origin=get_origin(), user_id=-1)
+        BillingSyncState.objects.filter(pk=self.bill.pk).update(customer_id=other.pk)
+        with self.assertLogs("wlhosted.integrations.models", level="WARNING") as logs:
+            pending_payments()
+        self.assertEqual(len(logs.records), 1)
+        self.assertIn("billing customer mismatch", logs.output[0])
+        self.assertNotIn(str(payment.pk), logs.output[0])
+        held = Payment.objects.get(pk=payment.pk)
+        self.assertEqual(held.state, Payment.ACCEPTED)
+        self.assertEqual(
+            held.extra, {**payment.extra, "hosted_reconciliation_required": True}
+        )
+        self.assertTrue(inventory()["outstanding"][0]["reconciliation_required"])
+        with (
+            self.assertNoLogs("wlhosted.integrations.models"),
+            patch("wlhosted.integrations.tasks.handle_received_payment") as settle,
+        ):
+            pending_payments()
+            BillingSyncState.objects.filter(pk=self.bill.pk).update(
+                customer_id=payment.customer_id
+            )
+            pending_payments()
+            settle.assert_not_called()
+            self.assertIsNone(handle_received_payment(held))
+        self.bill.refresh_from_db()
+        self.assertTrue(self.bill.is_trial)
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(HostedSettlement.objects.exists())
+
+    def test_unavailable_customer_retries(self):
+        form = self.form()
+        self.assertTrue(form.is_valid())
+        payment = form.create_payment(self.user)
+        Payment.objects.filter(pk=payment.pk).update(state=Payment.ACCEPTED)
+        states = BillingSyncState.objects.filter(pk=self.bill.pk)
+        other = Customer.objects.create(origin=get_origin(), user_id=-1)
+        foreign = Customer.objects.create(origin="https://example.net", user_id=-1)
+        for changes in (
+            {"customer_id": None},
+            {"customer_id": foreign.pk + 1},
+            {"customer_id": foreign.pk},
+            {"customer_id": other.pk, "association_conflict": True},
+            {"customer_id": other.pk, "association_conflict": False, "deleted": True},
+            None,
+        ):
+            with self.subTest(changes=changes):
+                if changes is None:
+                    states.delete()
+                else:
+                    states.update(**changes)
+                with self.assertNoLogs("wlhosted.integrations.models"):
+                    pending_payments()
+                fresh = Payment.objects.get(pk=payment.pk)
+                self.assertEqual(fresh.state, Payment.ACCEPTED)
+                self.assertEqual(fresh.extra, payment.extra)
+                self.assertFalse(Invoice.objects.exists())
+                self.assertFalse(HostedSettlement.objects.exists())
+        BillingSyncState.objects.create(
+            pk=self.bill.pk, customer_id=payment.customer_id
+        )
+        pending_payments()
+        payment.refresh_from_db()
+        self.assertEqual(payment.state, Payment.PROCESSED)
+        self.assertEqual(Invoice.objects.count(), 1)
+
     def test_settlement_retry(self):
         form = self.form()
         self.assertTrue(form.is_valid())
@@ -1870,6 +1940,43 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
         payment.refresh_from_db()
         self.assertTrue(payment.extra["billing_rejection_logged"])
         self.assertEqual(logs.count(), 1)
+
+    def test_settlement_waits_for_customer_change(self):
+        self.setup_checkout()
+        form = self.form()
+        self.assertTrue(form.is_valid())
+        payment = form.create_payment(self.user)
+        Payment.objects.filter(pk=payment.pk).update(state=Payment.ACCEPTED)
+        other = Customer.objects.create(origin=get_origin(), user_id=-1)
+        waiting = Event()
+
+        def observe(execute, sql, params, many, context):
+            if "FOR UPDATE" in sql and BillingSyncState._meta.db_table in sql:
+                waiting.set()
+            return execute(sql, params, many, context)
+
+        def worker():
+            try:
+                with connections["default"].execute_wrapper(observe):
+                    pending_payments()
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic():
+                BillingSyncState.objects.filter(pk=self.bill.pk).update(
+                    customer_id=other.pk
+                )
+                future = pool.submit(worker)
+                self.assertTrue(waiting.wait(timeout=10))
+                with transaction.atomic(using="payments_db"):
+                    Payment.objects.select_for_update(nowait=True).get(pk=payment.pk)
+            future.result(timeout=15)
+        payment.refresh_from_db()
+        self.assertEqual(payment.state, Payment.ACCEPTED)
+        self.assertTrue(payment.extra["hosted_reconciliation_required"])
+        self.assertFalse(Invoice.objects.exists())
+        self.assertFalse(HostedSettlement.objects.exists())
 
     def test_receipt_commit_failure(self):
         self.setup_checkout()
