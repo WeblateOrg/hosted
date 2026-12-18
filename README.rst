@@ -542,6 +542,17 @@ with ``weblate sync_hosted_billings 42``. Resolve any association conflicts
 before continuing. Review ``CheckoutAudit`` and retain the reservation and
 sync records across restarts.
 
+For merged billings, select the final destination. Hosted walks structured
+merge events backwards in the same order as website reconstruction. For
+example, transfers from 40 to 41 and then 41 to 42 allow legacy payments
+tagged with 40 or 41 on billing 42. The payment must belong to the same
+customer. Leave the original tags and recurring authorizations intact.
+Check the full subscription export for conflicting destinations, missing
+identifiers, remaining source history and customer mismatches. An emptied
+source can retain documented rejected attempts only if they are final and
+require no review. Reconcile outstanding payments on every source before
+reservation. Hosted checks the evidence again on first entitlement delivery.
+
 Every reserved snapshot on ``POST /api/hosted/`` includes the positive JSON
 integer ``"website_checkout_service": 123`` (maximum 2147483647). Unreserved
 snapshots omit it. The existing ``weblate.hosted`` signing salt, fresh
@@ -643,8 +654,8 @@ Coordinated release before activation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Only use release on an abandoned, unactivated pair excluded from both website
-allowlists. The current website checkout branch needs the following extension
-before release can succeed. Unsupported deployments retain the reservation.
+allowlists. Deploy the website release endpoint before applying a release.
+Unsupported deployments retain the reservation.
 
 .. code-block:: console
 
@@ -655,8 +666,12 @@ The preview checks Hosted evidence only. Both requests use the same signed
 snapshot endpoint. The first sends ``check_checkout_release`` containing
 ``billing``, ``service_id``, ``customer_id``, ``workspace_id`` and ``reserved_at``
 (the acknowledged reservation snapshot timestamp). Require HTTP 200 with
-``{"can_release": true}`` before persisting a pending release. The second
-sends ``release_checkout`` containing those fields plus a persistent UUID
+``{"can_release": true}`` before persisting a pending release. Hosted sends
+this preflight without holding database locks, then locks the rows again
+and rechecks the reservation, workspace, payer, service, acknowledged
+timestamp and financial evidence. If anything changed, inspect the current
+state before retrying. Preflight alone never authorizes local checkout.
+The second request sends ``release_checkout`` with those fields, a persistent UUID
 ``release_id`` and ``snapshot``, a newer complete unreserved snapshot.
 
 The website must serialize the final check with activation, payment creation
@@ -671,6 +686,14 @@ a later reservation. Reject stale timestamps. Keep Hosted locked until
 this explicit acknowledgement passes local revalidation. Retry the same
 command after lost responses. Investigate a pending release before making
 any other authority change.
+
+Website PR `#4792 <https://github.com/WeblateOrg/website/pull/4792>`_
+at ``f330586ca`` checks payment tags against the destination alone during
+release. This can prevent release of a merged billing. Keep it reserved
+until the website validates legacy tags and checks source obligations in
+both release requests using the verified reconstruction's ``merged_billings``
+for the same billing, service and customer. Never edit payment tags or
+delete a reservation to bypass a website refusal.
 
 Production activation requires step 07 recurring and cancellation migration,
 reviewed financial evidence, completed cross-repository tests and explicit

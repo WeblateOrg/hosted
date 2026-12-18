@@ -7,12 +7,13 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
-from weblate.billing.models import Billing, BillingEvent
+from weblate.billing.models import Billing, BillingEvent, BillingLog
 
 from wlhosted.integrations import snapshots
 from wlhosted.integrations.authority import (
@@ -36,8 +37,16 @@ from wlhosted.integrations.snapshots import (
     deliver,
     queue_snapshot,
 )
+from wlhosted.integrations.subscriptions import (
+    billing_record,
+    event_record,
+    with_subscription_history,
+)
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 
 class Blocked(ValueError):
@@ -66,6 +75,95 @@ def audit(lock: CheckoutReservation, action: str, reason: str) -> None:
     )
 
 
+def merged_sources(billing: Billing) -> set[int]:
+    """Walk transferred logs backwards, as in website reconstruction."""
+    merges = BillingLog.objects.filter(event=BillingEvent.MERGED)
+    sources: set[int] = set()
+    transfers: set[tuple[int, int]] = set()
+    for log in merges.filter(billing=billing).order_by("-timestamp", "-pk"):
+        event = event_record(log)
+        source = event.get("source_billing_id")
+        target = event.get("target_billing_id")
+        if not source or not target or max(source, target) >= 2**31:
+            raise Blocked("invalid_merge_chain")
+        if (source, target) in transfers:
+            continue
+        if (
+            (target != billing.pk and target not in sources)
+            or source == billing.pk
+            or source in sources
+        ):
+            raise Blocked("invalid_merge_chain")
+        transfers.add((source, target))
+        sources.add(source)
+
+    # A source cannot be claimed by two destinations. A transferred
+    # destination cannot itself be reserved, even after its logs moved.
+    ids = sources | {billing.pk}
+    if (
+        merges.exclude(billing=billing)
+        .filter(
+            Q(details__source_billing__id__in=ids)
+            | Q(details__target_billing__id__in=ids)
+        )
+        .exists()
+    ):
+        raise Blocked("invalid_merge_chain")
+    return sources
+
+
+def source_rejections(sources: set[int], customer: int) -> set[str]:
+    """An emptied source may retain only independently verified failed attempts."""
+    if not sources:
+        return set()
+    if (
+        CheckoutReservation.objects.filter(pk__in=sources).exists()
+        or BillingEntitlementState.objects.filter(pk__in=sources).exists()
+        or BillingSyncState.objects.filter(pk__in=sources, customer_id__isnull=False)
+        .exclude(customer_id=customer)
+        .exists()
+    ):
+        raise Blocked("merge_conflict")
+    rejected: set[str] = set()
+    rows = (
+        Billing.objects.select_for_update(of=("self",))
+        .select_related("plan")
+        .filter(pk__in=sources)
+        .order_by("pk")
+    )
+    for source in with_subscription_history(rows):
+        record = billing_record(source, None)
+        if (
+            record["invoices"]
+            or record["invalid_sources"]
+            or record["unresolved_sources"]
+            or source.payment_mode != Billing.PaymentMode.LOCAL
+            or source.external_paid_until is not None
+        ):
+            raise Blocked("source_has_remaining_history")
+        if record["references"]:
+            rejected.update(rejected_attempts(record))
+    return rejected
+
+
+def rejected_attempts(record: dict[str, Any]) -> set[str]:
+    """Match the step 05 exception for rejected attempts after termination."""
+    expected: dict[str, set[str]] = {}
+    for event in record["events"]:
+        if (
+            record["state"] != "terminated"
+            or event["event"] != "payment_rejected"
+            or event.get("review_required")
+            or event.get("outcome", "rejected") != "rejected"
+            or not event.get("payment_id")
+        ):
+            raise Blocked("source_has_remaining_history")
+        expected.setdefault(event["payment_id"], set()).add(f"event:{event['id']}")
+    if expected != {key: set(values) for key, values in record["references"].items()}:
+        raise Blocked("source_has_remaining_history")
+    return set(expected)
+
+
 def check_obligations(
     billing: Billing, customer: int, *, transferring: bool = False
 ) -> bool:
@@ -78,13 +176,21 @@ def check_obligations(
     ):
         raise Blocked("invalid_evidence")
     refs = set(evidence["references"]) | set(evidence["received"])
-    tags = [billing.pk, str(billing.pk)]
+    sources = merged_sources(billing)
+    rejected = source_rejections(sources, customer)
+    refs.update(rejected)
+    ids = sources | {billing.pk}
+    tags = [*ids, *map(str, ids)]
     matches = (
         Q(extra__billing__in=tags)
         | Q(extra__hosted_billing__in=tags)
         | Q(pk__in=refs)
         | Q(repeat_id__in=refs)
     )
+    if sources:
+        matches |= Q(
+            repeat_id__in=Payment.objects.filter(extra__billing__in=tags).values("pk")
+        )
     unresolved = (
         Q(state__in=[Payment.NEW, Payment.PENDING, Payment.ACCEPTED])
         | Q(extra__hosted_reconciliation_required=True)
@@ -112,15 +218,17 @@ def check_obligations(
         ):
             same_billing = payment.extra["hosted_billing"] == billing.pk
             same_service = payment.extra["service"] == service
-            if not same_billing and not same_service:
+            if payment.extra["hosted_billing"] not in ids and not same_service:
                 continue
             if transferring and same_billing and same_service:
                 continue
         if owner != Owner.HOSTED:
             raise Blocked("ownership_conflict")
+        tag = payment.extra.get("billing", billing.pk)
         if (
             payment.customer_id != customer
-            or payment.extra.get("billing", billing.pk) not in tags
+            or type(tag) not in {int, str}
+            or tag not in tags
         ):
             raise Blocked("payer_conflict")
         if (
@@ -143,6 +251,11 @@ def check_obligations(
             )
         ):
             raise Blocked("outstanding_payment")
+        if str(payment.pk) in rejected and (
+            payment.state not in {Payment.REJECTED, Payment.CANCELLED}
+            or payment.invoice
+        ):
+            raise Blocked("source_has_remaining_history")
         refs.discard(str(payment.pk))
         history |= payment.state == Payment.PROCESSED
     if refs:
@@ -203,9 +316,43 @@ def existing_reservation(billing: Billing) -> str:
     return "already_reserved"
 
 
-@transaction.atomic
-@transaction.atomic(using="payments_db")
+@dataclass(frozen=True)
+class ReleaseCandidate:
+    billing: int
+    service: int
+    customer: int
+    workspace: uuid.UUID
+    created: datetime
+    reserved_at: datetime
+
+
 def transition(action: str, pk: int, service: int, reason: str, *, apply: bool) -> str:
+    with transaction.atomic(), transaction.atomic(using="payments_db"):
+        result = prepare_transition(action, pk, service, reason, apply=apply)
+    if isinstance(result, str):
+        return result
+
+    # No database locks while the website checks its own financial records.
+    verify_release(result)
+    with transaction.atomic(), transaction.atomic(using="payments_db"):
+        current = prepare_transition(action, pk, service, reason, apply=apply)
+        if isinstance(current, str):
+            # Another release can already be in progress or acknowledged.
+            return current
+        if current != result:
+            raise Blocked("release_state_changed")
+        lock = CheckoutReservation.objects.get(pk=pk)
+        lock.release_id = uuid.uuid4()
+        lock.release_snapshot_at = current.reserved_at
+        lock.save()
+        audit(lock, "release_requested", reason)
+        capture(pk)
+    return "release_pending"
+
+
+def prepare_transition(
+    action: str, pk: int, service: int, reason: str, *, apply: bool
+) -> str | ReleaseCandidate:
     billing = Billing.objects.select_for_update().get(pk=pk)
     lock = CheckoutReservation.objects.select_for_update().filter(pk=pk).first()
     if lock and (
@@ -239,30 +386,30 @@ def transition(action: str, pk: int, service: int, reason: str, *, apply: bool) 
         return reserve(billing, state, reason, first=first, apply=apply)
     if not lock or state.payload.get("website_checkout_service") != service:
         raise Blocked("missing_reservation")
-    if apply:
-        verify_release(billing, service, state)
+    if (
+        not state.snapshot_at
+        or state.payload.get("snapshot_at") != state.snapshot_at.isoformat()
+    ):
+        raise Blocked("stale_association")
     check_obligations(billing, customer)
     if not apply:
         return "would_release"
-    lock.release_id = uuid.uuid4()
-    lock.release_snapshot_at = state.snapshot_at
-    lock.save()
-    audit(lock, "release_requested", reason)
-    capture(pk)
-    return "release_pending"
+    return ReleaseCandidate(
+        pk, service, customer, billing.workspace_id, lock.created, state.snapshot_at
+    )
 
 
-def verify_release(billing: Billing, service: int, state: BillingSyncState) -> None:
+def verify_release(candidate: ReleaseCandidate) -> None:
     # An older endpoint cannot understand the release envelope. Do not
     # interrupt ordinary administrator synchronization on such deployments.
     status, body = snapshots.post_snapshot(
         {
             "check_checkout_release": {
-                "billing": billing.pk,
-                "service_id": service,
-                "customer_id": state.customer_id,
-                "workspace_id": str(billing.workspace_id),
-                "reserved_at": state.payload["snapshot_at"],
+                "billing": candidate.billing,
+                "service_id": candidate.service,
+                "customer_id": candidate.customer,
+                "workspace_id": str(candidate.workspace),
+                "reserved_at": candidate.reserved_at.isoformat(),
             }
         }
     )
@@ -288,15 +435,8 @@ def reserve(
         or "website_checkout_service" in state.payload
     ):
         raise Blocked("reservation_conflict")
-    if (
-        billing.plan.slug == "weblate-unlimited"
-        or (
-            first
-            and not (billing.is_trial or billing.is_libre or billing.is_terminated)
-        )
-        or billing.billinglog_set.filter(
-            event=BillingEvent.MERGED, details__source_billing__id=pk
-        ).exists()
+    if billing.plan.slug == "weblate-unlimited" or (
+        first and not (billing.is_trial or billing.is_libre or billing.is_terminated)
     ):
         raise Blocked("ineligible_billing")
     if not apply:
