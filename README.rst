@@ -693,13 +693,13 @@ Unsupported deployments retain the reservation.
    weblate hosted_checkout release --billing 42 --service 123 --reason "Sandbox abandoned"
    weblate hosted_checkout release --billing 42 --service 123 --reason "Sandbox abandoned" --apply
 
-The preview checks Hosted evidence only. Both requests use the same signed
+The preview checks Hosted evidence only. All requests use the same signed
 snapshot endpoint. The first sends ``check_checkout_release`` containing
 ``billing``, ``service_id``, ``customer_id``, ``workspace_id`` and ``reserved_at``
 (the acknowledged reservation snapshot timestamp). Require HTTP 200 with
-``{"can_release": true}`` before persisting a pending release. Hosted sends
-this preflight without holding database locks, then locks the rows again
-and rechecks the reservation, workspace, payer, service, acknowledged
+``{"can_release": true, "release_recovery": 1}`` before persisting a pending
+release. Hosted sends this preflight without holding database locks.
+It locks the rows again and rechecks the reservation, workspace, payer, service, acknowledged
 timestamp and financial evidence. If anything changed, inspect the current
 state before retrying. Preflight alone never authorizes local checkout.
 The second request sends ``release_checkout`` with those fields, a persistent UUID
@@ -714,17 +714,123 @@ the matching ``release_id``, ``billing``, ``service_id``, ``customer_id`` and
 the accepted ``snapshot_at``. Replaying an ID must be idempotent and allow
 newer complete snapshots for administrator revocations without releasing
 a later reservation. Reject stale timestamps. Keep Hosted locked until
-this explicit acknowledgement passes local revalidation. Retry the same
-command after lost responses. Investigate a pending release before making
-any other authority change.
+this explicit acknowledgement passes local revalidation.
+
+Release recovery
+~~~~~~~~~~~~~~~~
+
+Deploy recovery support on every website worker before starting new releases.
+Keep signed synchronization enabled even if checkout is paused. The website
+must advertise integer ``release_recovery: 1`` alongside ``can_release: true``.
+Older installations can still receive retries of an existing release UUID.
+Upgrade them promptly to restore independent administrator synchronization.
+
+Inspect the reservation and its audit trail on Hosted. Compare the website
+service, customer, workspace, billing and reservation timestamp before
+retrying. The following commands use an example test pair.
+
+.. code-block:: console
+
+   weblate hosted_checkout status --billing 42 --format json
+   weblate hosted_checkout recover --billing 42 --service 123 --reason "Verify abandoned checkout" --format json
+   weblate hosted_checkout recover --billing 42 --service 123 --reason "Verify abandoned checkout" --format json --apply
+
+The preview checks for a pending release locally. Applying recovery asks the
+website to establish a terminal decision. This can permanently invalidate an
+uncommitted release request. Recovery cannot initiate a new release. Inspect
+``release_pending``, ``release_id`` and ``release_outcome`` in the status output.
+
+* **Unknown**. Keep the reservation. A timeout, malformed reply or HTTP
+  conflict alone cannot establish what committed. Check connectivity and
+  retry recovery. To retry the original release on an older deployment,
+  first confirm it is still pending and repeat the original release command.
+* **Rejected**. Hosted records the website decision in ``CheckoutAudit`` and
+  clears only the pending intent. Verify that the billing remains reserved.
+  Resolve the underlying refusal before intentionally starting a fresh
+  release with a new UUID and a new preflight.
+* **Activated or published**. Keep local checkout disabled. Verify the
+  activation and publication records on the website. Run
+  ``./manage.py reconcile_hosted_entitlements --dry-run --billing 42`` there.
+  Review any failed delivery before using ``--billing 42 --retry-failed``.
+  Only an accepted commercial entitlement changes Hosted authority to external.
+* **Confirmed**. The website accepted release but Hosted financial checks
+  still block local checkout. Review the cutover inventory, merge evidence,
+  outstanding obligations and reconciliation holds. Reconcile them and
+  repeat recovery using the same pending UUID.
+* **Released**. Verify that the release is no longer pending, both systems
+  show local authority, the latest snapshot is acknowledged and the website
+  reservation marker is absent.
+
+During recovery, remove a test administrator and run
+``weblate sync_hosted_billings 42``. Verify the newer acknowledged timestamp,
+the complete administrator list on the website and removal of access derived
+from that workspace. Check other legitimate ownership grants separately.
+If the website is unreachable, keep checkout paused and verify revocation
+after connectivity returns. Never delete reservations or audit records,
+clear a release UUID manually or modify payment tags to force a transition.
+
+Website recovery contract and integration tests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Implement ``resolve_checkout_release`` on the same signed endpoint with
+the ``weblate.hosted`` salt. It takes the same fields as ``release_checkout``.
+Its complete snapshot **retains** ``website_checkout_service``. The original
+``reserved_at`` and release UUID remain fixed across newer snapshots. On
+HTTP 200 echo all six identity fields and the accepted snapshot timestamp.
+An example response follows.
+
+.. code-block:: json
+
+   {
+     "billing": 42,
+     "service_id": 123,
+     "customer_id": 5678,
+     "workspace_id": "223b925e-a4d2-48f0-ac89-7b6e796aaeb1",
+     "reserved_at": "2026-12-01T10:00:00+00:00",
+     "release_id": "b98ccc6c-81a2-42ba-bd4b-876301fd1aa6",
+     "snapshot_at": "2026-12-01T10:05:00+00:00",
+     "outcome": "rejected",
+     "invalidated": true
+   }
+
+Serialize resolution with final release, activation, payment creation,
+publication and ordinary synchronization. Check identity and generation
+under the website locks. Atomically apply one of the following decisions
+and the complete administrator replacement and workspace update.
+
+* If the matching release committed, return ``released`` with
+  ``invalidated: false``. Omit the marker when storing the snapshot.
+  Preserve the receipt even if a later financial obligation appears.
+* Otherwise permanently invalidate this UUID before returning ``rejected``,
+  ``activated`` or ``published`` with ``invalidated: true``. Keep the marker.
+  Reject every delayed final release for that UUID. A missing receipt
+  without durable invalidation is insufficient evidence.
+* If identity, generation or the decision cannot be established, fail closed.
+  Reject conflicting same-timestamp payloads, stale snapshots and earlier
+  releases against later reservations. Identical retries must be idempotent.
+  A newer snapshot for the same decision can revoke administrators despite
+  financial holds. Preserve deletion tombstones and never recreate a service.
+
+Before advertising support, race both requests against activation and
+publication. Replay a rejected UUID after a new reservation. Lose a committed
+acknowledgement, then remove an administrator and resolve with a newer
+snapshot. Verify the owner list, stored marker, immutable decision and
+absence of duplicate reports. Test outstanding payments appearing between
+website acceptance and Hosted confirmation. Match the fixtures in
+``ReleaseRecoveryTest`` and ``ConcurrentCheckoutTest``.
 
 Website PR `#4792 <https://github.com/WeblateOrg/website/pull/4792>`_
-at ``f330586ca`` checks payment tags against the destination alone during
-release. This can prevent release of a merged billing. Keep it reserved
-until the website validates legacy tags and checks source obligations in
-both release requests using the verified reconstruction's ``merged_billings``
-for the same billing, service and customer. Never edit payment tags or
-delete a reservation to bypass a website refusal.
+at ``f330586ca`` lacks recovery and checks only destination tags during
+release. Validate historical tags and source obligations in both financial
+checks using the verified reconstruction's ``merged_billings`` for the same
+billing, service and customer. Exercise 40 into 41 into 42 with an unchanged
+processed payment tagged 40. Confirm a pending source obligation blocks
+release, settle it and repeat with a fresh request. Use a named workspace
+(the website rejects an empty workspace name). Synchronize and acknowledge
+a fresh reserved snapshot so the website has the reservation payment IDs.
+Match Hosted ``test_merged_release_contract`` against the website's
+``MergedReleaseTest`` and replay the final signed request. Verify a single
+receipt and an unchanged historical billing tag.
 
 Production activation requires step 07 recurring and cancellation migration,
 reviewed financial evidence, completed cross-repository tests and explicit

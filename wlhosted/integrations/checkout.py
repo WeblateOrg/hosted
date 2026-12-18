@@ -32,7 +32,6 @@ from wlhosted.integrations.models import (
 )
 from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.integrations.snapshots import (
-    SnapshotError,
     capture,
     deliver,
     queue_snapshot,
@@ -73,6 +72,35 @@ def audit(lock: CheckoutReservation, action: str, reason: str) -> None:
         action=action,
         reason=reason,
     )
+
+
+def candidate_sources(pk: int) -> set[int]:
+    """Discover lock candidates only. Financial decisions require validated logs."""
+    ids = BillingLog.objects.filter(
+        billing_id=pk, event=BillingEvent.MERGED
+    ).values_list("details__source_billing__id", flat=True)
+    return {value for value in ids if type(value) is int and 0 < value < 2**31}
+
+
+def lock_billing_family(pk: int) -> Billing:
+    """Lock in core merge order, never adding lower IDs to an existing lock set."""
+    for _ in range(3):
+        sources = candidate_sources(pk)
+        # Rolling back the savepoint releases PostgreSQL row locks before retry.
+        with transaction.atomic():
+            rows = {
+                row.pk: row
+                for row in Billing.objects.filter(pk__in=sources | {pk})
+                .order_by("pk")
+                .select_related("plan")
+                .select_for_update(of=("self",))
+            }
+            if pk not in rows:
+                raise Billing.DoesNotExist
+            if candidate_sources(pk) == sources:
+                return rows[pk]
+            transaction.set_rollback(True)
+    raise Blocked("merge_history_changed")
 
 
 def merged_sources(billing: Billing) -> set[int]:
@@ -125,12 +153,7 @@ def source_rejections(sources: set[int], customer: int) -> set[str]:
     ):
         raise Blocked("merge_conflict")
     rejected: set[str] = set()
-    rows = (
-        Billing.objects.select_for_update(of=("self",))
-        .select_related("plan")
-        .filter(pk__in=sources)
-        .order_by("pk")
-    )
+    rows = Billing.objects.select_related("plan").filter(pk__in=sources).order_by("pk")
     for source in with_subscription_history(rows):
         record = billing_record(source, None)
         if (
@@ -326,17 +349,19 @@ class ReleaseCandidate:
     reserved_at: datetime
 
 
-def transition(action: str, pk: int, service: int, reason: str, *, apply: bool) -> str:
+def transition(
+    action: str, pk: int, service: int, reason: str, *, apply: bool
+) -> str | CheckoutReservation:
     with transaction.atomic(), transaction.atomic(using="payments_db"):
         result = prepare_transition(action, pk, service, reason, apply=apply)
-    if isinstance(result, str):
+    if not isinstance(result, ReleaseCandidate):
         return result
 
     # No database locks while the website checks its own financial records.
     verify_release(result)
     with transaction.atomic(), transaction.atomic(using="payments_db"):
         current = prepare_transition(action, pk, service, reason, apply=apply)
-        if isinstance(current, str):
+        if not isinstance(current, ReleaseCandidate):
             # Another release can already be in progress or acknowledged.
             return current
         if current != result:
@@ -347,13 +372,13 @@ def transition(action: str, pk: int, service: int, reason: str, *, apply: bool) 
         lock.save()
         audit(lock, "release_requested", reason)
         capture(pk)
-    return "release_pending"
+    return lock
 
 
 def prepare_transition(
     action: str, pk: int, service: int, reason: str, *, apply: bool
-) -> str | ReleaseCandidate:
-    billing = Billing.objects.select_for_update().get(pk=pk)
+) -> str | ReleaseCandidate | CheckoutReservation:
+    billing = lock_billing_family(pk)
     lock = CheckoutReservation.objects.select_for_update().filter(pk=pk).first()
     if lock and (
         lock.service_id != service or lock.workspace_id != billing.workspace_id
@@ -367,7 +392,7 @@ def prepare_transition(
     if action not in {"reserve", "release"}:
         raise Blocked("invalid_action")
     if action == "release" and lock and lock.release_id:
-        return "release_pending"
+        return lock
     if action == "reserve" and lock:
         return existing_reservation(billing)
     lock_service(service)
@@ -413,7 +438,12 @@ def verify_release(candidate: ReleaseCandidate) -> None:
             }
         }
     )
-    if status != 200 or body.get("can_release") is not True:
+    if (
+        status != 200
+        or body.get("can_release") is not True
+        or type(body.get("release_recovery")) is not int
+        or body["release_recovery"] != 1
+    ):
         raise Blocked("website_release_unavailable")
 
 
@@ -488,6 +518,64 @@ def register(billing: Billing, reason: str, *, apply: bool) -> str:
     return result
 
 
+def process_release(lock: CheckoutReservation, *, recover: bool, apply: bool) -> str:
+    from wlhosted.integrations.releases import confirmed, release_snapshot  # noqa: PLC0415
+
+    if not lock.release_id:
+        raise Blocked("missing_pending_release")
+    if not apply:
+        return "would_recover" if recover else "release_pending"
+    state = BillingSyncState.objects.get(pk=lock.billing_id)
+    return release_snapshot(state, lock, resolve=recover or confirmed(lock.release_id))
+
+
+@transaction.atomic
+def recovery_request(
+    pk: int, service: int, reason: str, *, apply: bool
+) -> CheckoutReservation:
+    lock = CheckoutReservation.objects.select_for_update().filter(pk=pk).first()
+    if not lock or lock.service_id != service or not lock.release_id:
+        raise Blocked("missing_pending_release")
+    if apply:
+        audit(lock, "release_recovery_requested", reason)
+    return lock
+
+
+def release_status(pk: int) -> dict[str, object]:
+    from wlhosted.integrations.releases import confirmed  # noqa: PLC0415
+
+    lock = CheckoutReservation.objects.filter(pk=pk).first()
+    pending = lock.release_id if lock else None
+    outcome: str | None
+    if pending:
+        outcome = "confirmed" if confirmed(pending) else "unknown"
+    else:
+        latest = (
+            CheckoutAudit.objects.filter(
+                billing_id=pk,
+                action__in=[
+                    "reserved",
+                    "released",
+                    "release_rejected",
+                    "release_activated",
+                    "release_published",
+                ],
+            )
+            .order_by("-pk")
+            .first()
+        )
+        outcome = (
+            latest.action.removeprefix("release_")
+            if latest and latest.action != "reserved"
+            else None
+        )
+    return {
+        "release_pending": bool(pending),
+        "release_outcome": outcome,
+        "release_id": str(pending) if pending else None,
+    }
+
+
 def operate(
     action: str, pk: int, service: int, reason: str, *, apply: bool
 ) -> dict[str, Any]:
@@ -503,19 +591,25 @@ def operate(
             raise Blocked("invalid_arguments")
         if not settings.PAYMENT_SNAPSHOT_ENABLED or not settings.PAYMENT_SECRET:
             raise Blocked("snapshot_required")
-        if action != "release" and not settings.PAYMENT_WEBSITE_CHECKOUT_ENABLED:
+        if (
+            action not in {"release", "recover"}
+            and not settings.PAYMENT_WEBSITE_CHECKOUT_ENABLED
+        ):
             raise Blocked("disabled")
         if action == "register":
             result = register(billing, reason, apply=apply)
+        elif action == "recover":
+            lock = recovery_request(pk, service, reason, apply=apply)
+            result = process_release(lock, recover=True, apply=apply)
         else:
             if action == "reserve":
                 check_core()
-            result = transition(action, pk, service, reason, apply=apply)
-            if result == "release_pending" and apply:
-                deliver(BillingSyncState.objects.get(pk=pk))
-                if CheckoutReservation.objects.filter(pk=pk).exists():
-                    raise SnapshotError("Release unconfirmed")
-                result = "released"
+            decision = transition(action, pk, service, reason, apply=apply)
+            result = (
+                process_release(decision, recover=False, apply=apply)
+                if isinstance(decision, CheckoutReservation)
+                else decision
+            )
     state = BillingSyncState.objects.filter(pk=pk).first()
     return {
         "status": result,
@@ -524,7 +618,5 @@ def operate(
         "customer": state.customer_id if state else None,
         "snapshot_at": str(state.snapshot_at) if state else None,
         "acknowledged_at": str(state.acknowledged_at) if state else None,
-        "release_pending": CheckoutReservation.objects.filter(
-            pk=pk, release_id__isnull=False
-        ).exists(),
+        **release_status(pk),
     }
