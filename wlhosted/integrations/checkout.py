@@ -15,7 +15,12 @@ from django.db.models import Q
 from weblate.billing.models import Billing, BillingEvent
 
 from wlhosted.integrations import snapshots
-from wlhosted.integrations.authority import Authority, allows_local, authority
+from wlhosted.integrations.authority import (
+    Authority,
+    allows_local,
+    authority,
+    lock_service,
+)
 from wlhosted.integrations.billing_evidence import billing_evidence
 from wlhosted.integrations.models import (
     BillingEntitlementState,
@@ -102,13 +107,15 @@ def check_obligations(
         owner = ownership(payment)
         if (
             owner == Owner.WEBSITE
-            and transferring
             and str(payment.pk) not in refs
             and payment.customer_id == customer
-            and payment.extra["hosted_billing"] == billing.pk
-            and service == payment.extra["service"]
         ):
-            continue
+            same_billing = payment.extra["hosted_billing"] == billing.pk
+            same_service = payment.extra["service"] == service
+            if not same_billing and not same_service:
+                continue
+            if transferring and same_billing and same_service:
+                continue
         if owner != Owner.HOSTED:
             raise Blocked("ownership_conflict")
         if (
@@ -216,6 +223,7 @@ def transition(action: str, pk: int, service: int, reason: str, *, apply: bool) 
         return "release_pending"
     if action == "reserve" and lock:
         return existing_reservation(billing)
+    lock_service(service)
     state = association(billing, service)
     customer = state.customer_id
     if not customer or (lock and lock.customer_id != customer):

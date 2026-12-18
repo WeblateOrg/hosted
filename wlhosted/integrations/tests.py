@@ -581,6 +581,10 @@ class PaymentTest(TestCase):
                 )
                 with self.assertRaises(exception):
                     deliver(state)
+                state.refresh_from_db()
+                self.assertEqual(
+                    state.association_conflict, error != "payment_unavailable"
+                )
         self.assertEqual(fetch.call_count, 4)
         state.refresh_from_db()
         self.assertIsNone(state.customer_id)

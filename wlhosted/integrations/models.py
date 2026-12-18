@@ -382,9 +382,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
             fresh.save(update_fields=["extra"])
             payment.extra = fresh.extra
             logging.getLogger(__name__).warning(
-                "Review payment %s received for protected or missing billing %s",
-                fresh.pk,
-                target,
+                "Review payment received for protected or missing billing",
             )
             return None
         else:

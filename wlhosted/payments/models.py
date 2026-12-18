@@ -378,15 +378,14 @@ class Payment(models.Model):
                 extra=extra,
             )
 
-    @transaction.atomic
     def trigger_remotely(self) -> None:
         from wlhosted.integrations.authority import local_target  # noqa: PLC0415
         from wlhosted.integrations.ownership import Owner, ownership  # noqa: PLC0415
 
-        if ownership(self) != Owner.HOSTED or not local_target(self.extra):
-            return
-        # Release the shared payment lock before the website takes it.
-        with transaction.atomic(using="payments_db"):
+        # A committed NEW payment blocks reservation throughout remote initiation.
+        with transaction.atomic(), transaction.atomic(using="payments_db"):
+            if ownership(self) != Owner.HOSTED or not local_target(self.extra):
+                return
             fresh = Payment.objects.select_for_update().get(pk=self.pk)
             if (
                 fresh.extra != self.extra
