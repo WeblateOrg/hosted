@@ -146,10 +146,9 @@ def recurring_payments() -> None:
     pending_payments()
 
 
-@transaction.atomic
 def repeat_billing(pk: int) -> None:
     to_repeat: list[Payment] = []
-    with transaction.atomic(using="payments_db"):
+    with transaction.atomic(), transaction.atomic(using="payments_db"):
         cutoff = timezone.now().date() + timedelta(days=1)
         for billing in (
             Billing.objects.filter(

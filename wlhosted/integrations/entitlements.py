@@ -16,7 +16,7 @@ from weblate.billing.models import (
     get_plan_change_log_details,
 )
 
-from wlhosted.integrations.authority import Authority, authority
+from wlhosted.integrations.authority import Authority, authority, lock_service
 from wlhosted.integrations.checkout import Blocked, audit, check_obligations
 from wlhosted.integrations.models import (
     BillingEntitlementState,
@@ -152,6 +152,14 @@ def check_reservation(
     payload: dict,
     paid_until: datetime | None,
 ) -> CheckoutReservation | None:
+    if current is None:
+        lock_service(payload["service"])
+        if (
+            BillingEntitlementState.objects.filter(service_id=payload["service"])
+            .exclude(pk=billing.pk)
+            .exists()
+        ):
+            raise EntitlementError("service_conflict", 409)
     lock = CheckoutReservation.objects.select_for_update().filter(pk=billing.pk).first()
     if (
         not lock
@@ -240,7 +248,6 @@ def apply_entitlement(payload: dict) -> str:
     current.revision = payload["revision"]
     current.payload = payload
     current.applied_at = timezone.now()
+    # The billing save queues the external snapshot on commit.
     current.save()
-    if lock:
-        queue_snapshot(billing.pk)
     return "applied"

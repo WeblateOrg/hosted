@@ -8,6 +8,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.db import connection
+from django.db.models import F
 from django.utils.translation import get_language
 from weblate.billing.models import Billing
 
@@ -21,6 +23,14 @@ from wlhosted.integrations.models import (
 
 if TYPE_CHECKING:
     from weblate.auth.models import User
+
+
+def lock_service(service_id: int) -> None:
+    """Serialize claims across reservation and entitlement tables before either row exists."""
+    if connection.vendor == "postgresql":
+        # Negative keys keep the full positive website service ID range.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s::bigint)", [-service_id])
 
 
 class Authority(StrEnum):
@@ -65,7 +75,9 @@ def reserved_authority(
             customer_id=lock.customer_id,
             deleted=False,
             association_conflict=False,
-            acknowledged_at__isnull=False,
+            # Newer snapshots can be in flight, including after a lost ACK.
+            # Only navigation requires acknowledgement of the latest one.
+            acknowledged_at__lte=F("snapshot_at"),
         ).exists()
     ):
         return Authority.INCONSISTENT

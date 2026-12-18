@@ -349,24 +349,7 @@ class CreateBillingView(FormView):
             return redirect("create-billing")
 
         if payment.state in (Payment.ACCEPTED, Payment.PROCESSED):
-            if payment.state == Payment.ACCEPTED:
-                handle_received_payment(payment)
-            if (
-                payment.extra.get("hosted_reconciliation_required")
-                or payment.state != Payment.PROCESSED
-            ):
-                messages.info(
-                    request,
-                    _(
-                        "Your payment was received and needs review. Your hosting plan has not changed."
-                    ),
-                )
-            else:
-                messages.success(
-                    request,
-                    _("Thank you for purchasing a hosting plan, it is now active."),
-                )
-            return redirect("billing")
+            return self.received_payment(request, payment)
 
         if payment.state == Payment.PENDING:
             messages.info(
@@ -396,6 +379,31 @@ class CreateBillingView(FormView):
                 ),
             )
         return redirect("create-billing")
+
+    def received_payment(
+        self, request: AuthenticatedHttpRequest, payment: Payment
+    ) -> HttpResponseBase:
+        if payment.state == Payment.ACCEPTED:
+            handle_received_payment(payment)
+            payment.refresh_from_db()
+            if not can_access_payment(request.user, payment):
+                return redirect("create-billing")
+        if (
+            payment.extra.get("hosted_reconciliation_required")
+            or payment.state != Payment.PROCESSED
+        ):
+            messages.info(
+                request,
+                _(
+                    "Your payment was received and needs review. Your hosting plan has not changed."
+                ),
+            )
+        else:
+            messages.success(
+                request,
+                _("Thank you for purchasing a hosting plan, it is now active."),
+            )
+        return redirect("billing")
 
     @transaction.atomic
     @transaction.atomic(using="payments_db")
@@ -427,7 +435,11 @@ class CreateBillingView(FormView):
         if "do" in request.GET:
             return self.post(request, *args, **kwargs)
         if "payment" in request.GET:
-            return self.handle_payment(request)
+            try:
+                return self.handle_payment(request)
+            except Payment.DoesNotExist:
+                messages.error(request, _("No matching payment found."))
+                return redirect("create-billing")
         return super().get(request, *args, **kwargs)
 
     def form_valid(self, form: BillingForm) -> HttpResponse:

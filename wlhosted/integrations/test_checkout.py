@@ -13,6 +13,7 @@ from threading import Barrier, Event
 from unittest.mock import patch
 
 import httpx2
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -191,6 +192,7 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.run_action()
         state = BillingSyncState.objects.get()
         self.assertGreater(captured_at(state), captured_at(previous))
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
         self.assertIsNone(checkout_url(self.bill, self.user))
         with (
             patch(
@@ -220,6 +222,13 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertNotContains(
             self.client.get(page, {"billing": self.bill.pk}), "sandbox.example"
         )
+
+    def test_invalid_snapshot_order(self):
+        self.run_action()
+        BillingSyncState.objects.update(snapshot_at=None)
+        self.assertEqual(authority(self.bill), Authority.INCONSISTENT)
+        BillingSyncState.objects.update(snapshot_at=timezone.now() - timedelta(days=1))
+        self.assertEqual(authority(self.bill), Authority.INCONSISTENT)
 
     def test_wire_payload(self):
         self.run_action()
@@ -289,6 +298,12 @@ class CheckoutTest(CheckoutFixture, TestCase):
                 "snapshot_at": data["snapshot"]["snapshot_at"],
             }
 
+        self.post.side_effect = lambda payload: (
+            200,
+            {**confirm(payload)[1], "snapshot_at": "2026-02-31T12:00:00Z"},
+        )
+        with self.assertRaises(SnapshotError):
+            self.run_action("release")
         self.post.side_effect = confirm
         self.assertEqual(self.run_action("release"), "released")
         self.assertEqual(self.run_action("release"), "already_released")
@@ -297,6 +312,60 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertTrue(self.form().is_valid())
         self.assertNotIn(
             "website_checkout_service", BillingSyncState.objects.get().payload
+        )
+
+    def test_other_workspace_checkout(self):
+        draft = Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PENDING,
+            amount=20,
+            extra={
+                "hosted_checkout": True,
+                "hosted_billing": self.bill.pk + 1,
+                "service": 124,
+                "subscription": "hosted:40k-m",
+            },
+        )
+        for key, value in (
+            ("service", 123),
+            ("hosted_billing", self.bill.pk),
+            ("hosted_checkout", 1),
+        ):
+            Payment.objects.filter(pk=draft.pk).update(
+                extra={**draft.extra, key: value}
+            )
+            with self.assertRaisesMessage(Blocked, "ownership_conflict"):
+                self.run_action()
+        Payment.objects.filter(pk=draft.pk).update(extra=draft.extra)
+        self.run_action()
+        self.sync()
+        self.assertEqual(apply_entitlement(snapshot(self.bill)), "applied")
+
+    def test_browser_settlement_race(self):
+        form = self.form()
+        self.assertTrue(form.is_valid())
+        payment = form.create_payment(self.user)
+        Payment.objects.update(state=Payment.ACCEPTED)
+        with patch(
+            "wlhosted.integrations.views.handle_received_payment",
+            side_effect=lambda _payment: pending_payments(),
+        ):
+            response = self.client.get(
+                reverse("create-billing"), {"payment": str(payment.pk)}
+            )
+        self.assertIn(
+            "now active", str(next(iter(get_messages(response.wsgi_request))))
+        )
+        Payment.objects.update(state=Payment.ACCEPTED)
+        with patch(
+            "wlhosted.integrations.views.handle_received_payment",
+            side_effect=lambda _payment: Payment.objects.all().delete(),
+        ):
+            response = self.client.get(
+                reverse("create-billing"), {"payment": str(payment.pk)}
+            )
+        self.assertRedirects(
+            response, reverse("create-billing"), fetch_redirect_response=False
         )
 
     def test_first_purchase(self):
@@ -325,7 +394,7 @@ class CheckoutTest(CheckoutFixture, TestCase):
         )
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
             self.assertEqual(apply_entitlement(payload), "applied")
-        self.assertTrue(callbacks)
+        self.assertEqual(len(callbacks), 1)
         self.assertEqual(apply_entitlement(payload), "unchanged")
         self.bill.refresh_from_db()
         self.assertEqual(authority(self.bill), Authority.EXTERNAL)
@@ -460,6 +529,27 @@ class CheckoutTest(CheckoutFixture, TestCase):
 class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
     databases = "__all__"
 
+    def test_concurrent_service_claims(self):
+        self.setup_checkout()
+        other = Billing.objects.create(plan=self.plan)
+        payload = snapshot(other)
+        barrier = Barrier(2)
+
+        def claim(reserve: bool):
+            try:
+                barrier.wait(timeout=10)
+                if reserve:
+                    return self.run_action()
+                return apply_entitlement(payload)
+            except (Blocked, EntitlementError):
+                return "blocked"
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            outcomes = list(pool.map(claim, [True, False], timeout=30))
+        self.assertEqual(outcomes.count("blocked"), 1)
+
     def test_checkout_reservation(self):
         self.setup_checkout()
         form = self.form()
@@ -497,6 +587,7 @@ class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
         ):
             pending_payments()
         self.assertEqual(Payment.objects.get().state, Payment.ACCEPTED)
+        self.assertEqual(HostedSettlement.objects.get().pk, Payment.objects.get().pk)
         self.assertEqual(Invoice.objects.count(), 1)
         pending_payments()
         self.assertEqual(Payment.objects.get().state, Payment.PROCESSED)

@@ -217,13 +217,13 @@ def send_payload(
     conflict = False
     status, body = post_snapshot(payload)
     if status == 409:
+        if body.get("error") == "payment_unavailable":
+            raise RetrySnapshot("Historical payment unavailable")
         conflict = True
         BillingSyncState.objects.filter(
             pk=state.pk, snapshot_at=state.snapshot_at
         ).update(association_conflict=True)
         LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
-        if body.get("error") == "payment_unavailable":
-            raise RetrySnapshot("Historical payment unavailable")
         # This conflict is specific to an already linked service, including
         # first registrations whose success acknowledgement was lost.
         conflict_customer = body.get("customer_id")
@@ -345,11 +345,14 @@ def release_snapshot(
     }
     status, body = post_snapshot({"release_checkout": request})
     timestamp = body.get("snapshot_at")
+    try:
+        accepted_at = parse_datetime(timestamp) if isinstance(timestamp, str) else None
+    except ValueError as exc:
+        raise SnapshotError("Invalid release timestamp") from exc
     if (
         status != 200
         or body.get("released") is not True
-        or not isinstance(timestamp, str)
-        or parse_datetime(timestamp) != state.snapshot_at
+        or accepted_at != state.snapshot_at
         or any(
             type(body.get(k)) is not type(v) or body[k] != v
             for k, v in expected.items()
