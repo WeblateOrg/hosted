@@ -305,9 +305,11 @@ Errors include ``error`` and ``retryable``. Conflicts include ``current_revision
   and blocks publication. Compare the stored snapshot and actual billing
   with the website record before clearing the block. Replaying a revision
   never repairs drift. A newer valid revision applies the complete snapshot.
-* HTTP 503 reports ``entitlements_disabled``, ``not_configured`` (missing secret)
-  or ``application_failed``. These failures are retryable. Back off and sign
-  again after recovery. Failed transactions leave the previous revision intact.
+* HTTP 503 reports ``entitlements_disabled``, ``not_configured`` (missing secret),
+  ``merge_history_changed`` (the billing family changed repeatedly while
+  acquiring locks) or ``application_failed``. These failures are retryable.
+  Back off and sign the same revision again after recovery. Failed
+  transactions leave the previous revision intact.
 
 Do not automatically retry HTTP 4xx responses. Discard stale snapshots, resolve
 conflicts and correct invalid data or signing configuration before resending.
@@ -564,20 +566,36 @@ that a deleted billing had no commercial history. Resolve
 recovering the missing records. Contradictory deletion or payer evidence
 blocks the transition even when a transferred payment exists.
 
-A ``noncanonical_billing_tag`` finding means a historical payment routes to
+A ``noncanonical_billing_tag`` finding means a payment record identifies
 this billing or a merge source using a spelling the website cannot verify.
+Check outstanding ``NEW``, ``PENDING`` and ``ACCEPTED`` payments as well as
+historical records.
 For billing 42, the website accepts the integer ``42`` and string ``"42"``.
 Hosted also discovers legacy strings with leading zeroes or non-ASCII
-decimal digits. Review the original payment, payer, recurring family and
+decimal digits, including excessive padding that makes a tag invalid for
+local routing. Review the original payment, payer, recurring family and
 transfer records in the shared database. Preserve the original tag and
 keep the transition paused until the discrepancy is reconciled with the
 website. Repeat the dry run before applying. If release was already
 confirmed, keep the pending UUID and repeat recovery after reconciliation.
 
+Hosted checks aliases once per cutover recovery batch and again for each
+individual financial transition. Before adding an index, measure the alias
+query on a production-sized staging copy with representative payment
+metadata. Compare the execution time and buffers read for the batch.
+
+An accepted Hosted payment with an explicitly invalid billing ID remains
+accepted with ``hosted_reconciliation_required`` set. Locate the original
+tag in the outstanding inventory and reconcile it manually. An absent tag
+can still identify a historical initial purchase.
+
 The rejection worker and browser return both lock the Hosted billing
 before the shared payment. If the Hosted log committed but writing the
 payment marker failed, rerun the worker. It checks for the existing log
-before recording the rejection.
+before recording the rejection. A rejected payment with an invalid billing
+tag gets a single error log with a hashed reference and the terminal
+``billing_rejection_logged`` marker. Investigate it without attributing
+the rejection to a workspace.
 
 Every reserved snapshot on ``POST /api/hosted/`` includes the positive JSON
 integer ``"website_checkout_service": 123`` (maximum 2147483647). Unreserved
@@ -756,6 +774,13 @@ uncommitted release request. Recovery cannot initiate a new release. Inspect
   show local authority, the latest snapshot is acknowledged and the website
   reservation marker is absent.
 
+If the billing was deleted during release, ``status`` reports ``deleted``.
+Use the same recovery command with the original billing and service IDs.
+Hosted sends the retained deletion snapshot with an empty administrator list.
+Verify the acknowledgement and the ``release_deleted`` audit entry. The lock
+and pending UUID remain permanently in place. If ``missing_release_snapshot``
+is reported, investigate the missing deletion evidence before retrying.
+
 During recovery, remove a test administrator and run
 ``weblate sync_hosted_billings 42``. Verify the newer acknowledged timestamp,
 the complete administrator list on the website and removal of access derived
@@ -831,12 +856,14 @@ A website missing recovery support will fail this readiness check.
 
 .. code-block:: console
 
-   export HOSTED_RELEASE_CONTRACT="$(mktemp)"
-   script="$PWD/scripts/website_release_contract.py"
-   (cd ../website-checkout && env -u CI_DATABASE DJANGO_SETTINGS_MODULE=weblate_web.settings_test PYTHONPATH="$PWD" .venv/bin/python -m pytest --no-cov -c pyproject.toml "$script::WebsiteReleaseContract::test_contract") &&
-     uv run pytest wlhosted/integrations/test_checkout.py::WebsiteContractTest
-   rm -f "$HOSTED_RELEASE_CONTRACT"
-   unset HOSTED_RELEASE_CONTRACT
+   (
+     HOSTED_RELEASE_CONTRACT=$(mktemp) || exit 1
+     export HOSTED_RELEASE_CONTRACT
+     trap 'rm -f "$HOSTED_RELEASE_CONTRACT"' EXIT
+     script="$PWD/scripts/website_release_contract.py"
+     (cd ../website-checkout && env -u CI_DATABASE DJANGO_SETTINGS_MODULE=weblate_web.settings_test PYTHONPATH="$PWD" .venv/bin/python -m pytest --no-cov -c pyproject.toml "$script::WebsiteReleaseContract::test_contract") &&
+       uv run pytest wlhosted/integrations/test_checkout.py::WebsiteContractTest
+   )
 
 Production activation requires step 07 recurring and cancellation migration,
 reviewed financial evidence, completed cross-repository tests and explicit

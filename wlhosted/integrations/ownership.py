@@ -8,6 +8,7 @@ import logging
 from enum import StrEnum
 from itertools import batched
 from typing import TYPE_CHECKING
+from unicodedata import decimal
 
 from django.db.models import Q
 
@@ -15,6 +16,7 @@ from wlhosted.payments.models import Payment
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from uuid import UUID
 
 WEBSITE_MARKERS = Q(extra__has_key="hosted_checkout") | Q(
     extra__has_key="hosted_billing"
@@ -60,28 +62,44 @@ def payment_billing_id(value: object) -> int | None:
     return pk if 0 < pk < 2**31 else None
 
 
-def noncanonical_tag(value: object, ids: set[int]) -> bool:
-    pk = payment_billing_id(value)
-    return pk in ids and str(pk) != str(value)
+def billing_alias(value: object) -> int | None:
+    """Identify noncanonical decimal tags for review only, never for routing."""
+    if not isinstance(value, str) or not value.isdecimal():
+        return None
+    # Convert only a bounded suffix after checking every preceding digit.
+    if len(value) > 10 and any(map(decimal, value[:-10])):
+        return None
+    pk = payment_billing_id(value[-10:])
+    return pk if str(pk) != value else None
 
 
-def billing_payments(ids: set[int], *, include_repeats: bool = False) -> Q:
-    """Find canonical tags and legacy aliases that must block a transfer."""
-    # Decimal routing also accepts leading zeroes and non-ASCII digits.
-    # Avoid database integer casts on arbitrary financial metadata.
-    candidates = Payment.objects.filter(
-        extra__billing__regex=r"^0|[^0123456789]"
-    ).values_list("pk", "extra__billing")
-    aliases = {pk for pk, tag in candidates.iterator() if noncanonical_tag(tag, ids)}
-    if include_repeats:
-        # Collect the whole repeat chain before taking any payment locks.
-        frontier = aliases.copy()
-        while frontier:
-            children = Payment.objects.filter(repeat_id__in=frontier).values_list(
-                "pk", flat=True
-            )
-            frontier = set(children) - aliases
-            aliases.update(frontier)
+def billing_aliases(ids: set[int]) -> dict[int, set[UUID]]:
+    """Collect aliases once per locked billing family or recovery batch."""
+    result: dict[int, set[UUID]] = {}
+    if not ids:
+        return result
+    candidates = (
+        Payment.objects.filter(extra__billing__regex=r"^0|[^0123456789]")
+        .order_by()
+        .values_list("pk", "extra__billing")
+    )
+    for pk, tag in candidates.iterator():
+        billing = billing_alias(tag)
+        if billing is not None and billing in ids:
+            result.setdefault(billing, set()).add(pk)
+    return result
+
+
+def billing_payments(ids: set[int]) -> Q:
+    """Discover each financial transition's aliases and repeats afresh."""
+    aliases = {pk for group in billing_aliases(ids).values() for pk in group}
+    frontier = aliases.copy()
+    while frontier:
+        children = Payment.objects.filter(repeat_id__in=frontier).values_list(
+            "pk", flat=True
+        )
+        frontier = set(children) - aliases
+        aliases.update(frontier)
     return Q(extra__billing__in=[*ids, *map(str, ids)]) | Q(pk__in=aliases)
 
 

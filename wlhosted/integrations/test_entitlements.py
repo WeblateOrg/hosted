@@ -537,6 +537,19 @@ class EntitlementTest(TestCase):
         )
         self.assertTrue(self.billing.is_terminated)
 
+    def test_merge_history_retry(self) -> None:
+        with patch(
+            "wlhosted.integrations.checkout.candidate_sources",
+            side_effect=[set(), {42}] * 3,
+        ):
+            self.assertEqual(
+                self.deliver(503),
+                {"error": "merge_history_changed", "retryable": True},
+            )
+        self.assertFalse(BillingEntitlementState.objects.exists())
+        self.assertEqual(self.billing.payment_mode, Billing.PaymentMode.LOCAL)
+        self.assertEqual(self.deliver()["status"], "applied")
+
     def test_rollback(self) -> None:
         self.deliver()
         with (
