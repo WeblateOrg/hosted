@@ -44,6 +44,7 @@ from weblate.billing.models import (
 )
 from weblate.utils.decorators import disable_for_loaddata
 
+from wlhosted.integrations.ownership import WEBSITE_MARKERS, Owner, ownership
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, get_period_delta
 
@@ -72,7 +73,7 @@ def billing_owner_memberships() -> models.QuerySet[TeamMembership]:
     )
 
 
-def get_billing_owners(billing: Billing) -> Iterable[User]:
+def get_billing_owners(billing: Billing) -> models.QuerySet[User]:
     memberships = billing_owner_memberships().filter(
         group__defining_workspace_id=billing.workspace_id
     )
@@ -89,7 +90,14 @@ def checkout_billings(user: User) -> models.QuerySet[Billing]:
 
 
 def purchasable_billings(user: User) -> models.QuerySet[Billing]:
-    return checkout_billings(user).filter(payment_mode=Billing.PaymentMode.LOCAL)
+    return (
+        checkout_billings(user)
+        .filter(
+            payment_mode=Billing.PaymentMode.LOCAL, external_paid_until__isnull=True
+        )
+        .exclude(pk__in=CheckoutReservation.objects.values("pk"))
+        .exclude(pk__in=BillingEntitlementState.objects.values("pk"))
+    )
 
 
 def normalize_payment_pk(value: object) -> uuid.UUID | None:
@@ -127,9 +135,9 @@ def get_billing_payment(
     for payment_pk_batch in batched(payment_pks, PAYMENT_QUERY_BATCH_SIZE):
         payments = {
             payment.pk: payment
-            for payment in Payment.objects.filter(
-                pk__in=payment_pk_batch
-            ).select_related("customer")
+            for payment in Payment.objects.filter(pk__in=payment_pk_batch)
+            .exclude(WEBSITE_MARKERS)
+            .select_related("customer")
         }
         for payment_pk in payment_pk_batch:
             payment = payments.get(payment_pk)
@@ -198,7 +206,7 @@ def legacy_payment(payment: Payment) -> bool:
 
 
 def matches_billing_customer(payment: Payment) -> bool:
-    if payment.customer.origin != get_origin():
+    if ownership(payment) != Owner.HOSTED or payment.customer.origin != get_origin():
         return False
     if legacy_payment(payment):
         return True
@@ -283,7 +291,9 @@ def rejected_payment_billing(payment: Payment) -> Billing | None:
 
 
 def log_rejected_payment(payment: Payment) -> None:
-    if payment.extra.get("billing_rejection_logged"):
+    if ownership(payment) != Owner.HOSTED or payment.extra.get(
+        "billing_rejection_logged"
+    ):
         return
     billing = rejected_payment_billing(payment)
     payment_id = str(payment.pk)
@@ -310,6 +320,10 @@ def log_rejected_payment(payment: Payment) -> None:
 
 
 def record_billing_payment(billing: Billing, payment: Payment) -> None:
+    from wlhosted.integrations.authority import allows_local  # noqa: PLC0415
+
+    if ownership(payment) != Owner.HOSTED or not allows_local(billing):
+        raise ValueError("Invalid Hosted settlement")
     # A repeat must not undo cancellation or replace a newer checkout.
     if payment.repeat_id:
         if billing.is_terminated:
@@ -321,43 +335,79 @@ def record_billing_payment(billing: Billing, payment: Payment) -> None:
     billing.payment.setdefault("all", []).append(payment.pk)
 
 
-def lock_local_payment_billing(payment: Payment) -> Billing | None:
-    billing = (
-        Billing.objects.select_for_update().filter(pk=payment.extra["billing"]).first()
-    )
-    if billing is None:
-        logging.getLogger(__name__).error(
-            "Missing billing for Hosted payment %s", payment.pk
-        )
+@transaction.atomic(using="payments_db")
+def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0911
+    """
+    Commit coverage and its receipt before committing PROCESSED.
+
+    Acquire the billing lock before the payment lock even though the payments
+    transaction outlives the Hosted transaction. Never trust a stale callback.
+    """
+    from wlhosted.integrations.authority import allows_local  # noqa: PLC0415
+
+    if ownership(payment) != Owner.HOSTED:
         return None
-    if billing.payment_mode == Billing.PaymentMode.EXTERNAL:
-        payment.extra = {**payment.extra, "hosted_reconciliation_required": True}
-        payment.save(update_fields=["extra"])
-        logging.getLogger(__name__).warning(
-            "Review payment %s received for externally managed billing %s",
-            payment.pk,
-            billing.pk,
-        )
-        return None
+    target = payment.extra.get("billing")
+    with transaction.atomic():
+        billing = None
+        if "billing" in payment.extra:
+            if (
+                isinstance(target, bool)
+                or not isinstance(target, (int, str))
+                or len(str(target)) > 10
+                or not str(target).isdecimal()
+                or not 0 < int(target) < 2**31
+            ):
+                return None
+            billing = Billing.objects.select_for_update().filter(pk=target).first()
+        fresh = Payment.objects.select_for_update().get(pk=payment.pk)
+        if (
+            fresh.state != Payment.ACCEPTED
+            or ownership(fresh) != Owner.HOSTED
+            or fresh.extra != payment.extra
+            or fresh.extra.get("hosted_reconciliation_required")
+        ):
+            return None
+        receipt = HostedSettlement.objects.filter(pk=fresh.pk).first()
+        if receipt:
+            if receipt.customer_id != fresh.customer_id or (
+                target is not None and str(receipt.billing_id) != str(target)
+            ):
+                return None
+            billing = Billing.objects.filter(pk=receipt.billing_id).first()
+        elif "billing" in fresh.extra and (
+            billing is None or not allows_local(billing)
+        ):
+            fresh.extra = {**fresh.extra, "hosted_reconciliation_required": True}
+            fresh.save(update_fields=["extra"])
+            payment.extra = fresh.extra
+            logging.getLogger(__name__).warning(
+                "Review payment %s received for protected or missing billing %s",
+                fresh.pk,
+                target,
+            )
+            return None
+        else:
+            if not matches_billing_customer(fresh):
+                logging.getLogger(__name__).error(
+                    "Customer mismatch for Hosted payment %s", fresh.pk
+                )
+                return None
+            billing = _apply_payment(fresh, billing)
+            if billing is None:
+                return None
+            HostedSettlement.objects.create(
+                payment_id=fresh.pk,
+                billing_id=billing.pk,
+                customer_id=fresh.customer_id,
+            )
+    fresh.state = Payment.PROCESSED
+    fresh.save(update_fields=["state"])
+    payment.state = fresh.state
     return billing
 
 
-@transaction.atomic
-@transaction.atomic(using="payments_db")
-def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0912
-    if not matches_billing_customer(payment):
-        logging.getLogger(__name__).error(
-            "Customer mismatch for Hosted payment %s", payment.pk
-        )
-        return None
-    if payment.extra.get("hosted_reconciliation_required"):
-        return None
-    billing = None
-    if "billing" in payment.extra:
-        billing = lock_local_payment_billing(payment)
-        if billing is None:
-            return None
-
+def _apply_payment(payment: Payment, billing: Billing | None) -> Billing | None:  # noqa: PLR0912
     plan: Plan | None = None
     if plan_id := payment.extra.get("plan"):
         # Needed for new payments only
@@ -427,14 +477,13 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
         payment={"pk": str(payment.pk)},
     )
 
-    payment.state = Payment.PROCESSED
-    payment.save()
-
     return billing
 
 
 class HostedConf(AppConf):
     CHECKOUT_PAUSED = False
+    WEBSITE_CHECKOUT_ENABLED = False
+    WEBSITE_URL = "https://weblate.org"
     SNAPSHOT_ENABLED = False
     ENTITLEMENT_ENABLED = False
     LEGACY_PAYMENT_IDS = ()
@@ -459,6 +508,8 @@ class BillingEntitlementState(models.Model):
 
 
 class BillingSyncState(models.Model):
+    service_id = models.PositiveBigIntegerField(null=True, db_index=True)
+    association_conflict = models.BooleanField(default=False)
     # The last snapshot must outlive a cascading billing deletion.
     billing_id = models.PositiveIntegerField(primary_key=True)
     customer_id = models.PositiveIntegerField(null=True)
@@ -609,5 +660,46 @@ def propagate_customer_name(sender, instance, created=False, using=None, **kwarg
     )
 
 
-# Connect model signals once all integrations models are registered.
+class CheckoutReservation(models.Model):
+    """The financial lock survives deletion, lost responses and rollout pauses."""
+
+    billing_id = models.PositiveIntegerField(primary_key=True)
+    service_id = models.PositiveIntegerField(unique=True)
+    customer_id = models.PositiveIntegerField()
+    workspace_id = models.UUIDField()
+    created = models.DateTimeField(auto_now_add=True)
+    reason = models.TextField()
+    first_purchase = models.BooleanField()
+    release_id = models.UUIDField(null=True)
+    release_snapshot_at = models.DateTimeField(null=True)
+
+    def __str__(self) -> str:
+        return f"{self.billing_id} / {self.service_id}"
+
+
+class CheckoutAudit(models.Model):
+    billing_id = models.PositiveIntegerField(db_index=True)
+    service_id = models.PositiveIntegerField()
+    customer_id = models.PositiveIntegerField()
+    workspace_id = models.UUIDField()
+    action = models.CharField(max_length=32)
+    reason = models.TextField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.billing_id} / {self.action}"
+
+
+class HostedSettlement(models.Model):
+    """Idempotency receipt committed with the local invoice and coverage."""
+
+    payment_id = models.UUIDField(primary_key=True)
+    billing_id = models.PositiveIntegerField()
+    customer_id = models.PositiveIntegerField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return str(self.payment_id)
+
+
 from wlhosted.integrations import signals  # noqa: E402, F401

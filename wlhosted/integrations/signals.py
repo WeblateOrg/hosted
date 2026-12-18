@@ -19,6 +19,7 @@ from weblate.auth.models import Group, Permission, Role, TeamMembership, User
 from weblate.billing.models import Billing, Invoice
 from weblate.workspaces.models import Workspace
 
+from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.integrations.snapshots import capture, queue_snapshot
 from wlhosted.payments.models import Payment
 
@@ -62,7 +63,7 @@ def invoice_changed(instance: Invoice, raw: bool = False, **kwargs: object) -> N
 def payment_changed(
     instance: Payment, using: str, raw: bool = False, **kwargs: object
 ) -> None:
-    if not raw:
+    if not raw and ownership(instance) == Owner.HOSTED:
         queue_snapshot(instance.extra.get("billing"), using)
 
 

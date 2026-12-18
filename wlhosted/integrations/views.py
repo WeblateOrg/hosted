@@ -47,6 +47,7 @@ from weblate.billing.models import Billing, Plan
 from weblate.utils import messages
 from weblate.utils.views import show_form_errors
 
+from wlhosted.integrations.authority import allows_local, checkout_url, local_target
 from wlhosted.integrations.entitlements import (
     ENTITLEMENT_SALT,
     EntitlementError,
@@ -67,6 +68,7 @@ from wlhosted.integrations.models import (
     matches_billing_customer,
     purchasable_billings,
 )
+from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Payment
 
@@ -83,6 +85,8 @@ USERNAME_ALLOWED_RE = re.compile(r"[^\w.@+-]+")
 
 
 def can_access_payment(user: User, payment: Payment) -> bool:
+    if ownership(payment) != Owner.HOSTED:
+        return False
     if legacy_payment(payment):
         return payment.customer.user_id == user.pk
     return (
@@ -334,7 +338,7 @@ class CreateBillingView(FormView):
 
     def handle_payment(self, request: AuthenticatedHttpRequest) -> HttpResponseBase:
         try:
-            payment = Payment.objects.select_for_update().get(
+            payment = Payment.objects.get(
                 uuid=request.GET["payment"],
                 customer__origin=get_origin(),
             )
@@ -347,7 +351,10 @@ class CreateBillingView(FormView):
         if payment.state in (Payment.ACCEPTED, Payment.PROCESSED):
             if payment.state == Payment.ACCEPTED:
                 handle_received_payment(payment)
-            if payment.extra.get("hosted_reconciliation_required"):
+            if (
+                payment.extra.get("hosted_reconciliation_required")
+                or payment.state != Payment.PROCESSED
+            ):
                 messages.info(
                     request,
                     _(
@@ -372,35 +379,55 @@ class CreateBillingView(FormView):
             return redirect("billing")
 
         if payment.state == Payment.NEW:
-            if (
-                "billing" in payment.extra
-                and not purchasable_billings(request.user)
-                .filter(pk=payment.extra["billing"])
-                .exists()
-            ):
-                messages.error(
-                    request, _("This billing is unavailable for local checkout.")
-                )
-                return redirect("billing")
-            return HttpResponseRedirect(payment.get_payment_url())
+            return self.resume_payment(request, payment)
 
         if payment.state == Payment.REJECTED:
-            log_rejected_payment(payment)
+            with transaction.atomic(using="payments_db"):
+                payment = Payment.objects.select_for_update().get(pk=payment.pk)
+                if payment.state != Payment.REJECTED or not can_access_payment(
+                    request.user, payment
+                ):
+                    return redirect("billing")
+                log_rejected_payment(payment)
             messages.error(
                 request,
                 _("The payment was rejected: {}").format(
                     payment.details.get("reject_reason", _("Unknown reason"))
                 ),
             )
-
         return redirect("create-billing")
+
+    @transaction.atomic
+    @transaction.atomic(using="payments_db")
+    def resume_payment(
+        self, request: AuthenticatedHttpRequest, payment: Payment
+    ) -> HttpResponseBase:
+        if not local_target(payment.extra):
+            return redirect("billing")
+        fresh = Payment.objects.select_for_update().get(pk=payment.pk)
+        if (
+            fresh.extra != payment.extra
+            or fresh.state != Payment.NEW
+            or not can_access_payment(request.user, fresh)
+        ):
+            return redirect("billing")
+        if (
+            "billing" in payment.extra
+            and not purchasable_billings(request.user)
+            .filter(pk=payment.extra["billing"])
+            .exists()
+        ):
+            messages.error(
+                request, _("This billing is unavailable for local checkout.")
+            )
+            return redirect("billing")
+        return HttpResponseRedirect(payment.get_payment_url())
 
     def get(self, request, *args, **kwargs):
         if "do" in request.GET:
             return self.post(request, *args, **kwargs)
         if "payment" in request.GET:
-            with transaction.atomic(using="payments_db"):
-                return self.handle_payment(request)
+            return self.handle_payment(request)
         return super().get(request, *args, **kwargs)
 
     def form_valid(self, form: BillingForm) -> HttpResponse:
@@ -432,6 +459,25 @@ class CreateBillingView(FormView):
     def get_context_data(self, **kwargs: object) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["checkout_paused"] = settings.PAYMENT_CHECKOUT_PAUSED
+        selected = self.request.GET
+        target = selected.get("billing", "")
+        if (
+            self.request.method == "GET"
+            and "do" not in selected
+            and target
+            and target.isdecimal()
+            and len(target) <= 10
+            and int(target) < 2**31
+        ):
+            protected = checkout_billings(self.request.user).filter(pk=target).first()
+            if protected and not allows_local(protected):
+                context.update(
+                    billing=protected,
+                    website_managed=True,
+                    website_url=checkout_url(protected, self.request.user),
+                    plans=[],
+                )
+                return context
         context["plans"] = list(Plan.objects.public(self.request.user))
         has_billing = purchasable_billings(self.request.user).exists()
         checkout = context["form"]

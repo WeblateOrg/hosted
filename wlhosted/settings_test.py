@@ -39,3 +39,9 @@ LOCALE_PATHS = [os.path.join(os.path.dirname(__file__), "locale")]
 LOCALE_FILTER_FILES = False
 
 FIO_TOKEN = "test-token"  # noqa: S105
+
+if os.environ.get("CI_PAYMENTS_POSTGRES"):
+    DATABASES["payments_db"] = {
+        **DATABASES["default"],
+        "NAME": f"{DATABASES['default']['NAME']}_payments",
+    }

@@ -23,10 +23,13 @@ from wlhosted.integrations.billing_evidence import (
     failed_references,
 )
 from wlhosted.integrations.models import (
+    BillingEntitlementState,
     BillingSyncState,
+    CheckoutReservation,
     get_billing_owners,
     get_billing_payment_pks,
 )
+from wlhosted.integrations.ownership import excluded_references
 
 LOGGER = logging.getLogger(__name__)
 
@@ -99,6 +102,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
         references = get_billing_payment_pks(
             billing, billing.invoice_set.values_list("payment", flat=True)
         )
+        ids = {str(pk) for pk in references}
         state.payload = {
             "billing": billing.pk,
             "registration": "existing"
@@ -123,7 +127,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
             "administrators": []
             if deleted
             else sorted(str(user.pk) for user in get_billing_owners(billing)),
-            "payment_ids": sorted({str(pk) for pk in references}),
+            "payment_ids": sorted(ids - excluded_references(ids)),
             "usage": {
                 "projects": billing.count_projects,
                 "components": Component.objects.filter(
@@ -135,6 +139,9 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
                 "hosted_words": billing.hosted_words,
             },
         }
+        lock = CheckoutReservation.objects.filter(pk=billing_id).first()
+        if lock:
+            state.payload["website_checkout_service"] = lock.service_id
         state.deleted = deleted
         state.snapshot_at = now
         state.save()
@@ -147,7 +154,7 @@ def post_snapshot(payload: dict[str, object]) -> tuple[int, dict[str, object]]:
     try:
         response = fetch_url(
             "POST",
-            "https://weblate.org/api/hosted/",
+            f"{settings.PAYMENT_WEBSITE_URL.rstrip('/')}/api/hosted/",
             data={
                 "payload": dumps(
                     payload, key=settings.PAYMENT_SECRET, salt="weblate.hosted"
@@ -204,10 +211,16 @@ def delivery_payload(state: BillingSyncState, *, checkout: bool) -> dict[str, ob
     return payload
 
 
-def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
-    payload = delivery_payload(state, checkout=checkout)
+def send_payload(
+    state: BillingSyncState, payload: dict[str, object]
+) -> tuple[dict[str, object], bool]:
+    conflict = False
     status, body = post_snapshot(payload)
     if status == 409:
+        conflict = True
+        BillingSyncState.objects.filter(
+            pk=state.pk, snapshot_at=state.snapshot_at
+        ).update(association_conflict=True)
         LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
         if body.get("error") == "payment_unavailable":
             raise RetrySnapshot("Historical payment unavailable")
@@ -223,6 +236,18 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
+    return body, conflict
+
+
+def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
+    payload = delivery_payload(state, checkout=checkout)
+    if not state.deleted and "website_checkout_service" in payload:
+        lock = CheckoutReservation.objects.filter(
+            pk=state.pk, release_id__isnull=False
+        ).first()
+        if lock:
+            return release_snapshot(state, lock, payload)
+    body, conflict = send_payload(state, payload)
     if body.get("deleted") is True:
         if (
             payload.get("registration") != "if_present"
@@ -262,12 +287,27 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
         raise SnapshotError("Invalid Hosted snapshot acknowledgement")
     with transaction.atomic():
         current = BillingSyncState.objects.select_for_update().get(pk=state.pk)
-        if current.acknowledged_at == timestamp and current.customer_id != customer:
+        if current.acknowledged_at == timestamp and (
+            current.customer_id != customer or current.service_id not in {None, service}
+        ):
             raise SnapshotError("Conflicting website acknowledgements")
         if not current.acknowledged_at or timestamp > current.acknowledged_at:
+            current.association_conflict = conflict or current.service_id not in {
+                None,
+                service,
+            }
+            if not current.service_id:
+                current.service_id = service
             current.acknowledged_at = timestamp
             current.customer_id = customer
-            current.save(update_fields=["acknowledged_at", "customer_id"])
+            current.save(
+                update_fields=[
+                    "acknowledged_at",
+                    "customer_id",
+                    "service_id",
+                    "association_conflict",
+                ]
+            )
         if current.customer_id is None:
             raise SnapshotError("Missing acknowledged customer")
         return current.customer_id
@@ -280,3 +320,67 @@ def queue_snapshot(billing_id: int | None, using: str | None = None) -> None:
         transaction.on_commit(
             lambda: sync_hosted_billing.delay(billing_id), using=using, robust=True
         )
+
+
+def release_snapshot(
+    state: BillingSyncState, lock: CheckoutReservation, payload: dict[str, object]
+) -> int:
+    from wlhosted.integrations.checkout import audit, check_obligations  # noqa: PLC0415
+
+    if not lock.release_snapshot_at or not lock.release_id or not state.snapshot_at:
+        raise SnapshotError("Incomplete release")
+    snapshot = payload.copy()
+    snapshot.pop("website_checkout_service")
+    expected = {
+        "billing": state.pk,
+        "service_id": lock.service_id,
+        "customer_id": lock.customer_id,
+        "release_id": str(lock.release_id),
+    }
+    request = {
+        **expected,
+        "workspace_id": str(lock.workspace_id),
+        "reserved_at": lock.release_snapshot_at.isoformat(),
+        "snapshot": snapshot,
+    }
+    status, body = post_snapshot({"release_checkout": request})
+    timestamp = body.get("snapshot_at")
+    if (
+        status != 200
+        or body.get("released") is not True
+        or not isinstance(timestamp, str)
+        or parse_datetime(timestamp) != state.snapshot_at
+        or any(
+            type(body.get(k)) is not type(v) or body[k] != v
+            for k, v in expected.items()
+        )
+    ):
+        raise SnapshotError("Website did not confirm release")
+    with transaction.atomic(), transaction.atomic(using="payments_db"):
+        billing = Billing.objects.select_for_update().get(pk=state.pk)
+        current = BillingSyncState.objects.select_for_update().get(pk=state.pk)
+        reservation = (
+            CheckoutReservation.objects.select_for_update().filter(pk=state.pk).first()
+        )
+        if not reservation and current.acknowledged_at == state.snapshot_at:
+            return lock.customer_id
+        if (
+            not reservation
+            or reservation.release_id != lock.release_id
+            or current.snapshot_at != state.snapshot_at
+            or current.deleted
+            or current.association_conflict
+            or current.service_id != lock.service_id
+            or current.customer_id != lock.customer_id
+            or billing.workspace_id != lock.workspace_id
+            or billing.payment_mode != Billing.PaymentMode.LOCAL
+            or BillingEntitlementState.objects.filter(pk=state.pk).exists()
+        ):
+            raise SnapshotError("Release state changed")
+        check_obligations(billing, lock.customer_id)
+        current.payload = snapshot
+        current.acknowledged_at = current.snapshot_at
+        current.save(update_fields=["payload", "acknowledged_at"])
+        audit(lock, "released", str(lock.release_id))
+        reservation.delete()
+    return lock.customer_id
