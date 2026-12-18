@@ -78,7 +78,7 @@ def acknowledge(payload: dict) -> tuple[int, dict]:
 
 
 class CheckoutFixture(unittest.TestCase):
-    def setup_checkout(self):
+    def setup_checkout(self, *, billing_id=None):
         self.enterContext(patch("wlhosted.integrations.tasks.notify_user_change.delay"))
         self.enterContext(patch.object(core, "BILLING_POLICY_VERSION", 1, create=True))
         self.enterContext(
@@ -94,6 +94,7 @@ class CheckoutFixture(unittest.TestCase):
             name="40k", slug="40k", price=20, yearly_price=200, public=True
         )
         self.bill = Billing.objects.create(
+            pk=billing_id,
             plan=self.plan,
             state=Billing.STATE_TRIAL,
             expiry=timezone.now() + timedelta(days=10),
@@ -268,6 +269,58 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertEqual(authority(self.bill), Authority.RESERVED)
         self.assertIsNone(CheckoutReservation.objects.get().release_id)
 
+    def test_changed_release_generation(self):
+        self.run_action()
+        self.sync()
+
+        def newer(payload):
+            self.assertIn("check_checkout_release", payload)
+            state = capture_existing(self.bill.pk)
+            BillingSyncState.objects.filter(pk=self.bill.pk).update(
+                acknowledged_at=state.snapshot_at
+            )
+            return 200, {"can_release": True}
+
+        def replacement(payload):
+            self.assertIn("check_checkout_release", payload)
+            CheckoutReservation.objects.update(
+                created=timezone.now() + timedelta(seconds=1)
+            )
+            return 200, {"can_release": True}
+
+        for change in (newer, replacement):
+            self.post.side_effect = change
+            with self.assertRaisesMessage(Blocked, "release_state_changed"):
+                self.run_action("release")
+            self.assertIsNone(CheckoutReservation.objects.get().release_id)
+
+        def changed_customer(payload):
+            self.assertIn("check_checkout_release", payload)
+            other = Customer.objects.create(origin=get_origin(), user_id=-1)
+            BillingSyncState.objects.update(customer_id=other.pk)
+            return 200, {"can_release": True}
+
+        self.post.side_effect = changed_customer
+        with self.assertRaisesMessage(Blocked, "payer_conflict"):
+            self.run_action("release")
+        self.assertIsNone(CheckoutReservation.objects.get().release_id)
+
+    def test_activation_during_preflight(self):
+        self.run_action()
+        self.sync()
+
+        def activate(payload):
+            self.assertIn("check_checkout_release", payload)
+            apply_entitlement(snapshot(self.bill))
+            return 200, {"can_release": True}
+
+        self.post.side_effect = activate
+        with self.assertRaisesMessage(Blocked, "external_billing"):
+            self.run_action("release")
+        self.assertIsNone(CheckoutReservation.objects.get().release_id)
+        self.bill.refresh_from_db()
+        self.assertEqual(authority(self.bill), Authority.EXTERNAL)
+
     def test_release(self):
         self.run_action()
         self.sync()
@@ -293,7 +346,10 @@ class CheckoutTest(CheckoutFixture, TestCase):
             self.assertEqual(data["release_id"], str(lock.release_id))
             self.assertNotIn("website_checkout_service", data["snapshot"])
             return 200, {
-                **data,
+                "billing": self.bill.pk,
+                "customer_id": self.customer.pk,
+                "service_id": 123,
+                "release_id": str(lock.release_id),
                 "released": True,
                 "snapshot_at": data["snapshot"]["snapshot_at"],
             }
@@ -526,8 +582,287 @@ class CheckoutTest(CheckoutFixture, TestCase):
 
 
 @override_settings(**CONFIG)
+class MergedCheckoutTest(CheckoutFixture, TestCase):
+    databases = "__all__"
+
+    def setUp(self):
+        # Match the website reconstruction fixture 40 -> 41 -> 42.
+        self.setup_checkout(billing_id=42)
+
+    def merge(self, source, target, *, destination=None):
+        return (destination or self.bill).billinglog_set.create(
+            event=core.BillingEvent.MERGED,
+            details={
+                "source_billing": {"id": source},
+                "target_billing": {"id": target},
+            },
+            user=self.user,
+        )
+
+    def purchase(self, tag):
+        payment = Payment.objects.create(
+            customer=self.customer,
+            state=Payment.PROCESSED,
+            amount=20,
+            extra={"billing": tag, "period": "m"},
+            recurring="m",
+        )
+        self.bill.state = Billing.STATE_ACTIVE
+        self.bill.payment = {"all": [str(payment.pk)], "recurring": str(payment.pk)}
+        self.bill.save()
+        self.run_action("register")
+        return payment
+
+    def test_single_merge(self):
+        source = Billing.objects.create(pk=40, plan=self.plan)
+        self.merge(source.pk, self.bill.pk)
+        payment = self.purchase(str(source.pk))
+        self.assertEqual(self.run_action(), "reserved")
+        self.sync()
+        self.assertEqual(apply_entitlement(snapshot(self.bill)), "applied")
+        payment.refresh_from_db()
+        self.assertEqual(payment.extra["billing"], str(source.pk))
+
+    def test_chained_merge(self):
+        self.merge(40, 41)
+        self.merge(41, self.bill.pk)
+        self.merge(41, self.bill.pk)
+        payment = self.purchase(40)
+        before = self.bill.payment.copy()
+        self.run_action()
+        self.sync()
+        self.assertFalse(CheckoutReservation.objects.get().first_purchase)
+        self.assertEqual(apply_entitlement(snapshot(self.bill)), "applied")
+        self.bill.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(self.bill.payment, before)
+        self.assertEqual(payment.extra, {"billing": 40, "period": "m"})
+
+    def test_website_refuses_merged_release(self):
+        self.merge(40, self.bill.pk)
+        payment = self.purchase(40)
+        self.run_action()
+        self.sync()
+        self.post.reset_mock()
+        self.post.side_effect = [
+            (200, {"can_release": True}),
+            (409, {"error": "payment_billing_conflict"}),
+        ]
+        with self.assertRaises(SnapshotError):
+            self.run_action("release")
+        data = self.post.call_args.args[0]["release_checkout"]
+        self.assertIn(str(payment.pk), data["snapshot"]["payment_ids"])
+        lock = CheckoutReservation.objects.get()
+        self.assertIsNotNone(lock.release_id)
+        self.assertEqual(data["release_id"], str(lock.release_id))
+        self.assertFalse(self.form().is_valid())
+        payment.refresh_from_db()
+        self.assertEqual(payment.extra["billing"], 40)
+
+    def test_invalid_merge(self):
+        dest = self.bill.pk
+        for edges in (
+            [(40, 41)],
+            [(dest, dest)],
+            [(40, 41), (41, 40), (40, dest)],
+            [(40, dest), (40, 41), (41, dest)],
+            [(41, dest), (40, 41)],
+            [(None, dest)],
+            [("40", dest)],
+            [(True, dest)],
+        ):
+            with self.subTest(edges=edges):
+                for source, target in edges:
+                    self.merge(source, target)
+                with self.assertRaisesMessage(Blocked, "invalid_merge_chain"):
+                    self.run_action()
+                self.bill.billinglog_set.filter(event=core.BillingEvent.MERGED).delete()
+        other = Billing.objects.create(pk=43, plan=self.plan)
+        self.merge(40, dest)
+        self.merge(40, other.pk, destination=other)
+        with self.assertRaisesMessage(Blocked, "invalid_merge_chain"):
+            self.run_action()
+
+    def test_merge_ownership(self):
+        self.merge(40, self.bill.pk)
+        payment = self.purchase(40)
+        for tag in (41, "040", True, 40.0):
+            Payment.objects.update(extra={"billing": tag})
+            with (
+                self.subTest(tag=tag),
+                self.assertRaisesMessage(Blocked, "payer_conflict"),
+            ):
+                self.run_action()
+        Payment.objects.update(extra={"billing": 40, "hosted_checkout": True})
+        with self.assertRaisesMessage(Blocked, "ownership_conflict"):
+            self.run_action()
+        other = Customer.objects.create(origin=get_origin(), user_id=-1)
+        Payment.objects.update(customer=other, extra=payment.extra)
+        with self.assertRaisesMessage(Blocked, "payer_conflict"):
+            self.run_action()
+        Payment.objects.update(customer=self.customer)
+        self.run_action()
+        self.sync()
+        Payment.objects.update(extra={"billing": 41})
+        with self.assertRaises(EntitlementError):
+            apply_entitlement(snapshot(self.bill))
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
+    def test_merge_source_history(self):
+        source = Billing.objects.create(
+            pk=40, plan=self.plan, state=Billing.STATE_TERMINATED
+        )
+        self.merge(source.pk, self.bill.pk)
+        attempt = Payment.objects.create(
+            customer=self.customer,
+            state=Payment.REJECTED,
+            amount=10,
+            extra={"billing": source.pk},
+        )
+        Billing.objects.filter(pk=source.pk).update(payment={"all": [str(attempt.pk)]})
+        with self.assertRaisesMessage(Blocked, "source_has_remaining_history"):
+            self.run_action()
+        Billing.objects.filter(pk=source.pk).update(payment={})
+        source.billinglog_set.create(
+            event=core.BillingEvent.PAYMENT_REJECTED,
+            details={"payment_id": str(attempt.pk)},
+            user=self.user,
+        )
+        self.assertEqual(self.run_action(apply=False), "would_reserve")
+        Payment.objects.update(state=Payment.PROCESSED)
+        with self.assertRaisesMessage(Blocked, "source_has_remaining_history"):
+            self.run_action()
+
+    def test_merge_source_obligations(self):
+        self.merge(40, 41)
+        self.merge(41, self.bill.pk)
+        payment = self.purchase(40)
+        attempt = Payment.objects.create(
+            customer=self.customer, amount=10, extra={"billing": "41"}
+        )
+        for state in (Payment.NEW, Payment.PENDING, Payment.ACCEPTED):
+            Payment.objects.filter(pk=attempt.pk).update(state=state)
+            with (
+                self.subTest(state=state),
+                self.assertRaisesMessage(Blocked, "outstanding_payment"),
+            ):
+                self.run_action()
+        attempt.state = Payment.CANCELLED
+        attempt.backend = "thepay2-card"
+        attempt.repeat = payment
+        attempt.details = {"recurring_attempt": True}
+        attempt.save()
+        with self.assertRaisesMessage(Blocked, "outstanding_payment"):
+            self.run_action()
+        attempt.details = {
+            "recurring_attempt": True,
+            "response": {"state": "cancelled"},
+        }
+        attempt.save()
+        self.run_action()
+        self.sync()
+        attempt.extra["hosted_reconciliation_required"] = True
+        attempt.save()
+        with self.assertRaises(EntitlementError):
+            apply_entitlement(snapshot(self.bill))
+        with self.assertRaisesMessage(Blocked, "outstanding_payment"):
+            self.run_action("release")
+        self.assertEqual(authority(self.bill), Authority.RESERVED)
+
+
+@override_settings(**CONFIG)
 class ConcurrentCheckoutTest(CheckoutFixture, TransactionTestCase):
     databases = "__all__"
+
+    def test_release_preflight(self):
+        self.setup_checkout()
+        self.run_action()
+        self.sync()
+        attempt = Payment.objects.create(
+            customer=self.customer,
+            amount=10,
+            state=Payment.REJECTED,
+            extra={"billing": self.bill.pk},
+        )
+        state = BillingSyncState.objects.get(pk=self.bill.pk)
+
+        def change():
+            try:
+                with transaction.atomic(), transaction.atomic(using="payments_db"):
+                    for model in (Billing, CheckoutReservation, BillingSyncState):
+                        model.objects.select_for_update(nowait=True).get(
+                            pk=self.bill.pk
+                        )
+                    payment = Payment.objects.select_for_update(nowait=True).get(
+                        pk=attempt.pk
+                    )
+                    payment.state = Payment.ACCEPTED
+                    payment.save(update_fields=["state"])
+            finally:
+                connections.close_all()
+
+        def preflight(payload):
+            self.assertEqual(
+                payload,
+                {
+                    "check_checkout_release": {
+                        "billing": self.bill.pk,
+                        "customer_id": self.customer.pk,
+                        "service_id": 123,
+                        "workspace_id": str(self.bill.workspace_id),
+                        "reserved_at": state.payload["snapshot_at"],
+                    }
+                },
+            )
+            for alias in ("default", "payments_db"):
+                self.assertFalse(connections[alias].in_atomic_block)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(change).result(timeout=10)
+            return 200, {"can_release": True}
+
+        self.post.reset_mock()
+        self.post.side_effect = preflight
+        with self.assertRaisesMessage(Blocked, "outstanding_payment"):
+            self.run_action("release")
+        self.post.assert_called_once()
+        self.assertIsNone(CheckoutReservation.objects.get().release_id)
+        self.assertFalse(
+            CheckoutAudit.objects.filter(action="release_requested").exists()
+        )
+
+    def test_competing_releases(self):
+        self.setup_checkout()
+        self.run_action()
+        self.sync()
+        barrier = Barrier(2)
+        release_ids = []
+
+        def respond(payload):
+            if "check_checkout_release" in payload:
+                barrier.wait(timeout=10)
+                return 200, {"can_release": True}
+            release_ids.append(payload["release_checkout"]["release_id"])
+            return 409, {"error": "checkout_authority_conflict"}
+
+        def release():
+            try:
+                with self.assertRaises(SnapshotError):
+                    self.run_action("release")
+            finally:
+                connections.close_all()
+
+        self.post.side_effect = respond
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(release) for _ in range(2)]
+            for job in jobs:
+                job.result(timeout=20)
+        lock = CheckoutReservation.objects.get()
+        self.assertIsNotNone(lock.release_id)
+        self.assertEqual(release_ids, [str(lock.release_id)] * 2)
+        self.assertEqual(
+            CheckoutAudit.objects.filter(action="release_requested").count(), 1
+        )
+        self.assertFalse(self.form().is_valid())
 
     def test_concurrent_service_claims(self):
         self.setup_checkout()
