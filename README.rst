@@ -346,10 +346,9 @@ conflicts and correct invalid data or signing configuration before resending.
 Rollout
 ~~~~~~~
 
-**Use test billings only.** Production conversion must wait for website
-checkout, manual renewals and recurring payments. The website still redirects
-checkout to Hosted and skips automatic renewals for these services. Keep
-publication disabled in production.
+**Use test billings only.** This procedure tests the receiver alone.
+For manual checkout use the reservation and activation sequence below before
+enabling publication. Keep publication disabled in production until step 07.
 
 #. Deploy the integrations migration on the default database and update all
    Hosted processes. Leave ``PAYMENT_ENTITLEMENT_ENABLED=False`` (the default).
@@ -409,7 +408,9 @@ Libre and trial billings. Selected IDs are deduplicated and sorted. An unknown
 ID fails the command before output begins. Use only a successfully completed
 export because the command streams one JSON document to standard output.
 
-This read-only export uses the Hosted database alone. It does not send
+This read-only export checks referenced UUIDs against the shared payments
+database in batches. Contaminated references appear as invalid sources.
+It does not send
 snapshots, contact the website or change billing authority. Continue routine
 snapshot synchronization separately. The version 3 cutover inventory remains
 the input for audit and verification, including deleted billing records.
@@ -477,3 +478,229 @@ When reviewing the event history, account for these transitions.
   timestamps when recorded. Clearing a schedule leaves renewal enabled.
 * ``automatic_termination`` identifies the final billing termination marker
   from the removal task. Individual project removals are excluded.
+
+Website checkout and manual subscriptions (step 06)
+----------------------------------------------------
+
+**Sandbox workspaces only.** A reservation freezes local purchases, plan
+changes and repeat charges. It grants no coverage. The billing remains local
+until Hosted commits a matching commercial entitlement. Existing trial,
+Libre and purchased access follow the normal expiry, grace, limits and
+removal rules during the transition. A delayed payment cannot reverse
+project deletion already dispatched by a worker.
+
+Deployment and prerequisites
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+#. Deploy the website checkout branch and migrations to all website workers.
+   Run ``./manage.py sync_packages``. Keep both ``HOSTED_CHECKOUT_ENABLED``
+   and ``HOSTED_ENTITLEMENTS_ENABLED`` false and both allowlists empty.
+   Disable pre-cutover compatibility. Use isolated databases, sandbox payment
+   providers, test OIDC accounts and synchronized clocks.
+#. Deploy Weblate core with the policy interface below before reserving.
+   Install the Hosted integrations migration on the default database and
+   update every Hosted web, scheduler and worker process. Drain older workers.
+   This release needs no shared payment schema changes.
+#. Leave ``PAYMENT_WEBSITE_CHECKOUT_ENABLED=False`` (default) in production.
+   The existing ``PAYMENT_SNAPSHOT_ENABLED``, ``PAYMENT_ENTITLEMENT_ENABLED``
+   and ``PAYMENT_CHECKOUT_PAUSED`` switches remain independent. Ownership
+   checks and durable reservations apply even when checkout is disabled.
+   Never roll back to workers that ignore the reservation table.
+#. On staging set ``PAYMENT_WEBSITE_URL`` to the trusted HTTPS website base
+   (default ``https://weblate.org``) for snapshot and user sync and localized
+   subscription links. Configure the separate legacy ``PAYMENT_REDIRECT_URL``
+   for the sandbox too. Verify both installations use the same test payments
+   database and ``PAYMENT_SECRET``. Set the website ``HOSTED_ENTITLEMENTS_API``
+   to the staging Hosted receiver. Enable Hosted snapshots, the receiver
+   and website checkout on staging. Only the operator command reserves a
+   workspace.
+
+Required Weblate core interface
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The current Weblate 2026.12.2 release lacks the following interface.
+Reservation refuses to run with ``core_policy_required`` until core exposes
+``weblate.billing.models.BILLING_POLICY_VERSION = 1`` and the deployment sets
+``BILLING_POLICY = "wlhosted.integrations.authority"``. Core must import this
+optional provider at runtime and retain existing behavior when unconfigured.
+
+* Call ``allows_local(billing)`` after locking and reloading the billing
+  before commercial mutations. Cover detail POSTs, plan and Libre changes,
+  termination, extensions, recurring cancellation, both sides of merges in
+  primary key order, billing and invoice admin writes and bulk actions.
+  Reject stale forms. Keep normal workspace membership and invoice access.
+* Guard renewal messages, inactivity checks, scheduled cancellation and
+  termination-time clearing of recurring references with the same predicate.
+  Continue trial and Libre lifecycle checks, paid expiry and removal.
+  Recheck current removal deadlines and coverage under lock before dispatch.
+* In billing detail, status and overview templates use ``authority(billing)``
+  (local, reserved, external or inconsistent). For protected billings hide
+  local payment forms, recurring badges and commercial actions. Offer the
+  link from ``checkout_url(billing, user)`` only when present and otherwise
+  show a translatable unavailable state. Keep the existing permission checks.
+  The Hosted checkout view also handles bookmarked billing selectors.
+
+Select and activate a test workspace
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use the Hosted billing ID (42 below). Record the website service ID (123)
+returned by registration separately from the customer ID. Registration
+synchronously posts a complete signed snapshot even for a deferred trial,
+Libre or terminated workspace. It does not initiate a payment. Skip
+registration if the current association is already fully acknowledged.
+
+.. code-block:: console
+
+   weblate hosted_checkout register --billing 42 --reason "Step 06 sandbox" --apply
+   weblate hosted_checkout status --billing 42 --format=json
+   weblate hosted_cutover inventory --format=json
+   weblate hosted_checkout reserve --billing 42 --service 123 --reason "Step 06 sandbox" --format=json
+   weblate hosted_checkout reserve --billing 42 --service 123 --reason "Step 06 sandbox" --apply
+   weblate hosted_checkout status --billing 42 --format=json
+
+Mutating commands preview by default. Review the identities, workspace UUID,
+administrators, payment families and current plan. Resolve pending payments,
+unpaid invoices, open quotes, ambiguous payers and provider attempts before
+proceeding. The website performs the invoice and quote checks at activation.
+Do not treat a successful Hosted reservation as clearance to activate.
+
+Expect ``would_reserve``, then ``reserved``. A repeated reservation for the
+same pair returns ``already_reserved``. Compare ``snapshot_at`` with
+``acknowledged_at`` and the website service snapshot. Retry synchronization
+with ``weblate sync_hosted_billings 42``. Resolve any association conflicts
+before continuing. Review ``CheckoutAudit`` and retain the reservation and
+sync records across restarts.
+
+Every reserved snapshot on ``POST /api/hosted/`` includes the positive JSON
+integer ``"website_checkout_service": 123`` (maximum 2147483647). Unreserved
+snapshots omit it. The existing ``weblate.hosted`` signing salt, fresh
+signatures, strictly increasing capture timestamps and complete administrator
+replacement remain in effect. An acknowledgement confirms association and
+timestamp only. The authenticated website landing page decides availability
+and checks customer ownership. Hosted links there explicitly using the
+locale and billing ID, for example ``/en/subscription/hosted/42/``.
+Automatic redirects could loop while the website still sees local authority.
+
+Export a fresh complete inventory privately after the reservation is
+acknowledged. Copy the completed file securely to the website environment.
+
+.. code-block:: console
+
+   umask 077
+   weblate hosted_cutover subscriptions > hosted-subscriptions.json
+
+Run the following on the website. For commercial history require verified
+``synchronized`` reconstruction, matching dates, discounts and recurring
+source. For a first purchase verify empty commercial history and the
+expected ``deferred`` result. Skip reconstruction writes for empty history.
+Never create a placeholder subscription or publish a free plan.
+
+.. code-block:: console
+
+   ./manage.py reconstruct_hosted_subscriptions --hosted-inventory hosted-subscriptions.json --billing 42
+   ./manage.py reconstruct_hosted_subscriptions --hosted-inventory hosted-subscriptions.json --billing 42 --apply
+   ./manage.py reconstruct_hosted_subscriptions --hosted-inventory hosted-subscriptions.json --billing 42 --verify
+   ./manage.py activate_hosted_checkout --service 123 --billing 42 --hosted-inventory hosted-subscriptions.json --reason "Step 06 sandbox"
+   ./manage.py activate_hosted_checkout --service 123 --billing 42 --hosted-inventory hosted-subscriptions.json --reason "Step 06 sandbox" --apply
+
+Require ``would_activate`` before applying. Review blocking findings and
+regenerate stale exports. Once activated, enable website entitlement
+publication with ``HOSTED_ENTITLEMENTS_ALLOWLIST = {(123, 42)}`` and
+``HOSTED_ENTITLEMENTS_ENABLED = True``. Run
+``./manage.py reconcile_hosted_entitlements --service 123``. Expect
+``missing`` until a first purchase settles. For commercial history confirm
+the acknowledged revision and an external snapshot before proceeding.
+Enable ``HOSTED_CHECKOUT_ALLOWLIST = {(123, 42)}`` and
+``HOSTED_CHECKOUT_ENABLED = True`` last.
+
+Coordinated acceptance test
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+#. Repeat the procedure with a fresh trial, Libre workspace, eligible
+   terminated workspace and a reconstructed paid workspace. Compare with
+   an unreserved control. Sign in as an owner, test an unrelated user and
+   revoke an administrator. Verify both systems remove access after sync.
+#. Use the website landing page to buy monthly 40k. Leave a draft pending,
+   resume it and settle once. Run ``./manage.py process_payments`` and the
+   entitlement reconciliation command. Confirm exactly one website invoice,
+   one website subscription, a matching service and revision in Hosted
+   ``BillingEntitlementState``, external payment mode and matching limits.
+   Verify the website receives the external snapshot. Compare exclusive
+   purchased end times in UTC and check grace independently.
+#. Renew manually, then switch to annual billing. Verify each period starts
+   at the preceding purchased end. Upgrade to 160k during the paid period
+   and verify immediate limits with the original end date. Purchase a
+   scheduled downgrade to 40k. Confirm the higher tier remains until the
+   recorded boundary. Advance the sandbox clock consistently and reconcile
+   to verify the new tier and purchased end.
+#. Drop an entitlement response after Hosted commits. Run the website
+   pending reconciliation every minute and full reconciliation every five
+   minutes. Confirm replay returns ``unchanged``, revision history survives
+   and the website acknowledges the external snapshot. Check a late bank
+   transfer, expiration, grace, queued removal and a renewal before removal.
+#. Verify the original Hosted invoice count, payment list and recurring
+   authorization remain unchanged. Confirm no repeat charge, cancellation
+   or competing renewal notice. Pause checkout and download old invoices.
+
+Payment ownership, pause and recovery
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Website purchases use ``hosted_checkout: true``, ``hosted_billing``, ``service``
+and website subscription or upgrade metadata. They omit ``billing``.
+Hosted-origin customers can have both kinds of payment. A missing billing
+key alone does not distinguish an initial legacy purchase. Investigate
+conflicting ownership markers in the shared records without altering them.
+Never import a website receipt into Hosted history. Website settlement
+reviews use ``details["hosted_checkout_review"]``.
+
+Late legacy receipts remain accepted with the Hosted reconciliation flag
+described above. A ``HostedSettlement`` row records coverage committed before
+the separate payment database commits. If the second commit fails, rerun
+the pending payment worker. It verifies the receipt and finishes the state
+change without repeating coverage. Compare provider, invoice and receipt
+records before manually resolving any discrepancy.
+
+Pause new purchases on every website worker by removing the checkout pair
+or disabling checkout. Keep publication running for valid in-flight payments.
+Disabling Hosted website checkout hides links and prevents new reservations.
+It cannot recall website requests. For inconsistent authority pause publication
+too, preserve the financial lock and compare service, workspace, customer,
+revision, payment and invoice evidence. Repair synchronization and retry.
+Never clear a reservation, entitlement or recurring pointer manually.
+
+Coordinated release before activation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Only use release on an abandoned, unactivated pair excluded from both website
+allowlists. The current website checkout branch needs the following extension
+before release can succeed. Unsupported deployments retain the reservation.
+
+.. code-block:: console
+
+   weblate hosted_checkout release --billing 42 --service 123 --reason "Sandbox abandoned"
+   weblate hosted_checkout release --billing 42 --service 123 --reason "Sandbox abandoned" --apply
+
+The preview checks Hosted evidence only. Both requests use the same signed
+snapshot endpoint. The first sends ``check_checkout_release`` containing
+``billing``, ``service_id``, ``customer_id``, ``workspace_id`` and ``reserved_at``
+(the acknowledged reservation snapshot timestamp). Require HTTP 200 with
+``{"can_release": true}`` before persisting a pending release. The second
+sends ``release_checkout`` containing those fields plus a persistent UUID
+``release_id`` and ``snapshot``, a newer complete unreserved snapshot.
+
+The website must serialize the final check with activation, payment creation
+and publication under its Hosted sync and service locks. Reject mismatches,
+deletion, activation, any publication attempt, possible acceptance, payment
+initiation or unresolved obligations. Atomically store the unreserved
+snapshot and release receipt. Return HTTP 200 with ``released: true``,
+the matching ``release_id``, ``billing``, ``service_id``, ``customer_id`` and
+the accepted ``snapshot_at``. Replaying an ID must be idempotent and allow
+newer complete snapshots for administrator revocations without releasing
+a later reservation. Reject stale timestamps. Keep Hosted locked until
+this explicit acknowledgement passes local revalidation. Retry the same
+command after lost responses. Investigate a pending release before making
+any other authority change.
+
+Production activation requires step 07 recurring and cancellation migration,
+reviewed financial evidence, completed cross-repository tests and explicit
+operator approval. No bulk transition is provided.

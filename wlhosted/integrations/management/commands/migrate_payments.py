@@ -18,11 +18,14 @@
 #
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from django_countries import countries
 from fakturace.storage import InvoiceStorage
-from weblate.billing.models import Invoice
+from weblate.billing.models import Billing, Invoice
 
+from wlhosted.integrations.authority import allows_local
+from wlhosted.integrations.ownership import Owner, ownership
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment
 
@@ -52,7 +55,9 @@ class Command(BaseCommand):
     help = "migrates payments to include all needed metadata"
 
     def update_payment(self, invoice) -> None:
-        payment = Payment.objects.get(pk=invoice.payment["pk"])
+        payment = Payment.objects.select_for_update().get(pk=invoice.payment["pk"])
+        if ownership(payment) != Owner.HOSTED:
+            raise CommandError("Invalid payment ownership")
         if payment.start:
             return
         self.stdout.write(f"Updating payment info for {payment.pk}")
@@ -83,7 +88,7 @@ class Command(BaseCommand):
             f"Missing payment for {invoice}, {amount} {invoice.get_currency_display()}"
         )
         try:
-            payment = Payment.objects.get(invoice=invoice.ref)
+            payment = Payment.objects.select_for_update().get(invoice=invoice.ref)
         except Payment.DoesNotExist:
             # Create fake customer
             customer, created = Customer.objects.get_or_create(
@@ -112,12 +117,16 @@ class Command(BaseCommand):
                 start=invoice.start,
                 end=invoice.end,
             )
+        if ownership(payment) != Owner.HOSTED:
+            raise CommandError("Invalid payment ownership")
         invoice.payment = {"pk": payment.pk}
         invoice.save(update_fields=["payment"])
         return True
 
     def include_billing_id(self, invoice) -> None:
-        payment = Payment.objects.get(pk=invoice.payment["pk"])
+        payment = Payment.objects.select_for_update().get(pk=invoice.payment["pk"])
+        if ownership(payment) != Owner.HOSTED:
+            raise CommandError("Invalid payment ownership")
         if "billing" not in payment.extra:
             self.stdout.write(f"Linking payment: {payment}")
             payment.extra["billing"] = invoice.billing_id
@@ -126,10 +135,19 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:
         storage = InvoiceStorage(settings.PAYMENT_FAKTURACE)
         for invoice in Invoice.objects.all():
-            if isinstance(invoice.payment, dict) and "pk" in invoice.payment:
-                self.update_payment(invoice)
-            else:
-                fixed = self.handle_missing_payment(invoice, storage)
-                if not fixed:
-                    continue
-            self.include_billing_id(invoice)
+            self.migrate_invoice(invoice, storage)
+
+    @transaction.atomic
+    @transaction.atomic(using="payments_db")
+    def migrate_invoice(self, invoice, storage):
+        if not allows_local(
+            Billing.objects.select_for_update().get(pk=invoice.billing_id)
+        ):
+            raise CommandError("Cannot modify a protected billing")
+        if isinstance(invoice.payment, dict) and "pk" in invoice.payment:
+            self.update_payment(invoice)
+        else:
+            fixed = self.handle_missing_payment(invoice, storage)
+            if not fixed:
+                return
+        self.include_billing_id(invoice)
