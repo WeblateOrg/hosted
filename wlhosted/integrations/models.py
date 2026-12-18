@@ -317,6 +317,25 @@ def rejected_payment_billing(
     return billing
 
 
+def lock_payment_billing(
+    target: int | None, payment: Payment
+) -> tuple[Billing | None, BillingSyncState | None]:
+    """Lock the billing and its payer association before the shared payment."""
+    if target is None:
+        return None, None
+    billing = (
+        Billing.objects.select_for_update(of=("self",))
+        .select_related("plan")
+        .filter(pk=target)
+        .first()
+    )
+    if not billing or legacy_payment(payment):
+        return billing, None
+    return billing, BillingSyncState.objects.select_for_update().filter(
+        pk=target
+    ).first()
+
+
 @transaction.atomic(using="payments_db")
 def log_rejected_payment(
     payment: Payment, *, user: User | None = None
@@ -325,22 +344,8 @@ def log_rejected_payment(
     if ownership(payment) != Owner.HOSTED:
         return None
     with transaction.atomic():
-        billing = None
-        state = None
         target = payment_billing_id(payment.extra.get("billing"))
-        if target is not None:
-            billing = (
-                Billing.objects.select_for_update(of=("self",))
-                .select_related("plan")
-                .filter(pk=target)
-                .first()
-            )
-            if billing and not legacy_payment(payment):
-                state = (
-                    BillingSyncState.objects.select_for_update()
-                    .filter(pk=target)
-                    .first()
-                )
+        billing, state = lock_payment_billing(target, payment)
         fresh = Payment.objects.select_for_update().filter(pk=payment.pk).first()
         if (
             not fresh
@@ -410,6 +415,24 @@ def hold_accepted_payment(payment: Payment, reason: str) -> None:
     )
 
 
+def check_settlement_customer(payment: Payment, state: BillingSyncState | None) -> bool:
+    """Hold only a confirmed mismatch. Missing or disputed links can recover."""
+    if legacy_payment(payment):
+        return True
+    if (
+        not state
+        or state.deleted
+        or state.association_conflict
+        or not state.customer_id
+    ):
+        return False
+    if state.customer_id == payment.customer_id:
+        return True
+    if Customer.objects.filter(pk=state.customer_id, origin=get_origin()).exists():
+        hold_accepted_payment(payment, "billing customer mismatch")
+    return False
+
+
 @transaction.atomic(using="payments_db")
 def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR0911
     """
@@ -424,9 +447,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
         return None
     target = payment_billing_id(payment.extra.get("billing"))
     with transaction.atomic():
-        billing = None
-        if target is not None:
-            billing = Billing.objects.select_for_update().filter(pk=target).first()
+        billing, state = lock_payment_billing(target, payment)
         fresh = Payment.objects.select_for_update().get(pk=payment.pk)
         if (
             fresh.state != Payment.ACCEPTED
@@ -456,10 +477,8 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
             payment.extra = fresh.extra
             return None
         else:
-            if not matches_billing_customer(fresh):
-                logging.getLogger(__name__).error(
-                    "Customer mismatch for Hosted payment %s", fresh.pk
-                )
+            if not check_settlement_customer(fresh, state):
+                payment.extra = fresh.extra
                 return None
             billing = _apply_payment(fresh, billing)
             if billing is None:
