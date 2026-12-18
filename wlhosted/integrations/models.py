@@ -44,7 +44,12 @@ from weblate.billing.models import (
 )
 from weblate.utils.decorators import disable_for_loaddata
 
-from wlhosted.integrations.ownership import WEBSITE_MARKERS, Owner, ownership
+from wlhosted.integrations.ownership import (
+    WEBSITE_MARKERS,
+    Owner,
+    ownership,
+    payment_billing_id,
+)
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, get_period_delta
 
@@ -205,24 +210,16 @@ def legacy_payment(payment: Payment) -> bool:
     )
 
 
-def valid_billing_id(value: object) -> bool:
-    return (
-        type(value) in {int, str}
-        and len(str(value)) <= 10
-        and str(value).isdecimal()
-        and 0 < int(str(value)) < 2**31
-    )
-
-
 def matches_billing_customer(payment: Payment) -> bool:
     if ownership(payment) != Owner.HOSTED or payment.customer.origin != get_origin():
         return False
     if legacy_payment(payment):
         return True
+    target = payment_billing_id(payment.extra.get("billing"))
     return (
-        valid_billing_id(payment.extra.get("billing"))
+        target is not None
         and BillingSyncState.objects.filter(
-            pk=payment.extra.get("billing"),
+            pk=target,
             association_conflict=False,
             customer_id=payment.customer_id,
             deleted=False,
@@ -325,9 +322,9 @@ def log_rejected_payment(
     with transaction.atomic():
         billing = None
         state = None
-        target = payment.extra.get("billing")
+        target = payment_billing_id(payment.extra.get("billing"))
         if "billing" in payment.extra:
-            if not valid_billing_id(target):
+            if target is None:
                 return None
             billing = (
                 Billing.objects.select_for_update(of=("self",))
@@ -348,10 +345,10 @@ def log_rejected_payment(
             or ownership(fresh) != Owner.HOSTED
             or fresh.customer_id != payment.customer_id
             or fresh.customer.origin != get_origin()
-            or fresh.extra.get("billing") != target
+            or fresh.extra.get("billing") != payment.extra.get("billing")
             or (
                 "billing" in fresh.extra
-                and not valid_billing_id(fresh.extra["billing"])
+                and payment_billing_id(fresh.extra["billing"]) is None
             )
             or (user is not None and not can_access_payment(user, fresh))
         ):
@@ -412,11 +409,11 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
 
     if ownership(payment) != Owner.HOSTED:
         return None
-    target = payment.extra.get("billing")
+    target = payment_billing_id(payment.extra.get("billing"))
     with transaction.atomic():
         billing = None
         if "billing" in payment.extra:
-            if not valid_billing_id(target):
+            if target is None:
                 return None
             billing = Billing.objects.select_for_update().filter(pk=target).first()
         fresh = Payment.objects.select_for_update().get(pk=payment.pk)
@@ -430,7 +427,7 @@ def handle_received_payment(payment: Payment) -> Billing | None:  # noqa: PLR091
         receipt = HostedSettlement.objects.filter(pk=fresh.pk).first()
         if receipt:
             if receipt.customer_id != fresh.customer_id or (
-                target is not None and str(receipt.billing_id) != str(target)
+                target is not None and receipt.billing_id != target
             ):
                 return None
             billing = Billing.objects.filter(pk=receipt.billing_id).first()

@@ -30,7 +30,9 @@ from wlhosted.integrations.models import (
 from wlhosted.integrations.ownership import (
     WEBSITE_MARKERS,
     Owner,
+    billing_payments,
     excluded_references,
+    noncanonical_tag,
     ownership,
 )
 from wlhosted.integrations.snapshots import queue_snapshot
@@ -195,11 +197,7 @@ def validate_recovery(
         *(normalize_payment_pk(value) for value in row["received"]),
     }
     processed = Payment.objects.filter(state=Payment.PROCESSED).exclude(WEBSITE_MARKERS)
-    family = processed.filter(
-        Q(pk__in=explicit)
-        | Q(extra__billing=billing_id)
-        | Q(extra__billing=str(billing_id))
-    )
+    family = processed.filter(Q(pk__in=explicit) | billing_payments({billing_id}))
     seen: set[UUID] = set()
     payers = set()
     while relatives := list(
@@ -210,6 +208,8 @@ def validate_recovery(
         seen.update(item[0] for item in relatives)
         for relative, _, payer, extra in relatives:
             tag = extra.get("billing")
+            if noncanonical_tag(tag, {billing_id}):
+                raise CommandError(f"Payment {relative}: noncanonical_billing_tag")
             if claims[str(relative)] - {billing_id} or (
                 tag is not None and str(tag) != str(billing_id)
             ):

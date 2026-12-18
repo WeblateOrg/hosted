@@ -595,6 +595,16 @@ that a deleted billing had no commercial history. Resolve
 recovering the missing records. Contradictory deletion or payer evidence
 blocks the transition even when a transferred payment exists.
 
+A ``noncanonical_billing_tag`` finding means a historical payment routes to
+this billing or a merge source using a spelling the website cannot verify.
+For billing 42, the website accepts the integer ``42`` and string ``"42"``.
+Hosted also discovers legacy strings with leading zeroes or non-ASCII
+decimal digits. Review the original payment, payer, recurring family and
+transfer records in the shared database. Preserve the original tag and
+keep the transition paused until the discrepancy is reconciled with the
+website. Repeat the dry run before applying. If release was already
+confirmed, keep the pending UUID and repeat recovery after reconciliation.
+
 The rejection worker and browser return both lock the Hosted billing
 before the shared payment. If the Hosted log committed but writing the
 payment marker failed, rerun the worker. It checks for the existing log
