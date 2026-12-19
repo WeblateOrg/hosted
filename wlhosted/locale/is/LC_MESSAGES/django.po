@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-05-30 00:36+0000\n"
 "Last-Translator: Automatic translation add-on <noreply-addon-"
 "autotranslate@weblate.org>\n"
@@ -22,33 +22,29 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n % 10 != 1 || n % 100 == 11;\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "Tölvupóstfang"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Fullt nafn"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Greiðslur"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Veldu greiðsluáætlunina sem þú vilt uppfæra"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Búa til nýja greiðsluáætlun"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
-msgstr ""
-
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
 msgstr ""
 
 #: wlhosted/integrations/forms.py:159
@@ -57,6 +53,10 @@ msgstr ""
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "Greiðslur eru tímabundið óvirkar."
+
+#: wlhosted/integrations/forms.py:176
+msgid "You cannot purchase this billing plan."
+msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -191,15 +191,21 @@ msgstr "Athugaðu greiðslustöðu þína"
 msgid "Your billing plan was paid"
 msgstr "Áskriftin þín var greidd"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Engin samsvarandi greiðsla fannst."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Þakka þér fyrir að kaupa hýsingaráskriftarleið, hún er nú virk."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -207,15 +213,19 @@ msgstr ""
 "Þakka þér fyrir að kaupa hýsingaráskriftarleið, greiðsla fyrir hana er í bið "
 "og mun fara í vinnslu í bakgrunni kerfisins."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Greiðslunni var hafnað: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Óþekkt ástæða"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Greiðslur eru tímabundið óvirkar."
 
@@ -306,30 +316,37 @@ msgstr "Mánaðarlega"
 msgid "One-time"
 msgstr "Eitt skipti"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Ný greiðsla"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Bíður greiðslu"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Greiðslu hafnað"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Greiðsla samþykkt"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Greiðsla meðhöndluð"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Greiðsla afturkölluð"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -426,9 +443,6 @@ msgstr "{} er ekki gilt virðisaukaskattsnúmer."
 #~ "\n"
 #~ "Greiðsla þín á weblate.org er í biðstöðu. Farðu eftir leiðbeiningunum\n"
 #~ "til þess að ljúka greiðslunni.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Greiðsla afturkölluð"
 
 #~ msgid "Payment error"
 #~ msgstr "Villa kom upp í greiðslu"

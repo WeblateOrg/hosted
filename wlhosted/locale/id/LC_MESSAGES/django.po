@@ -16,7 +16,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-06-12 02:40+0000\n"
 "Last-Translator: Zahid Rizky Fakhri <zahidrizkyfakhri@gmail.com>\n"
 "Language-Team: Indonesian <https://hosted.weblate.org/projects/weblate/"
@@ -28,33 +28,29 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 2026.7.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "Surel"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Nama lengkap"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Penagihan"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Pilih paket penagihan yang ingin Anda perbarui"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Buat paket penagihan baru"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
-msgstr ""
-
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
 msgstr ""
 
 #: wlhosted/integrations/forms.py:159
@@ -63,6 +59,10 @@ msgstr ""
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "Pembayaran untuk sementara tidak aktif."
+
+#: wlhosted/integrations/forms.py:176
+msgid "You cannot purchase this billing plan."
+msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -196,16 +196,22 @@ msgstr "Periksa status penagihan Anda"
 msgid "Your billing plan was paid"
 msgstr "Paket penagihan Anda telah dibayar"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Tidak ditemukan pembayaran yang cocok."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr ""
 "Terima kasih telah membeli paket pengehosan, paket sekarang sudah aktif."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -213,15 +219,19 @@ msgstr ""
 "Terima kasih telah membeli paket pengehosan, pembayarannya masih tertunda "
 "dan akan diproses di latar belakang."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Pembayaran ditolak: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Alasan tidak diketahui"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Pembayaran untuk sementara tidak aktif."
 
@@ -311,30 +321,37 @@ msgstr "Bulanan"
 msgid "One-time"
 msgstr "Satu kali"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Pembayaran baru"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Menunggu Pembayaran"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Pembayaran dibatalkan"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Pembayaran diterima"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Pembayaran diproses"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Pembayaran dibatalkan"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -431,9 +448,6 @@ msgstr "{} bukan ID PPN yang valid."
 #~ "\n"
 #~ "Pembayaran Anda pada weblate.org masih tertunda. Harap mengikuti\n"
 #~ "petunjuk yang sudah disediakan untuk menyelesaikan pembayaran.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Pembayaran dibatalkan"
 
 #~ msgid "Payment error"
 #~ msgstr "Kesalahan dalam pembayaran"

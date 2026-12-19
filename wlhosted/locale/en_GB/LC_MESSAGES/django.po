@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-14 15:12+0000\n"
 "Last-Translator: Stuart Swales <skswales@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/"
@@ -22,40 +22,42 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "E-mail"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Full name"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Billing"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Choose the billing plan you want to update"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Create new billing plan"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Could not confirm the billing customer. Please retry this billing later."
 
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "You cannot manage this billing."
-
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "New Hosted payments are temporarily paused."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "You cannot manage this billing."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -187,15 +189,21 @@ msgstr "Check your billing status"
 msgid "Your billing plan was paid"
 msgstr "Your billing plan was paid"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "No matching payment found."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Thank you for purchasing a hosting plan, it is now active."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -203,15 +211,19 @@ msgstr ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "The payment was rejected: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Unknown reason"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Payments are temporarily inactive."
 
@@ -301,30 +313,37 @@ msgstr "Monthly"
 msgid "One-time"
 msgstr "One-time"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "New payment"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Awaiting payment"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Payment rejected"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Payment accepted"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Payment processed"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Payment cancelled"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -418,9 +437,6 @@ msgstr "{} is not a valid VAT ID."
 #~ "\n"
 #~ "Your payment on weblate.org is pending. Please follow the provided\n"
 #~ "instructions to complete the payment.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Payment cancelled"
 
 #~ msgid "Payment error"
 #~ msgstr "Payment error"

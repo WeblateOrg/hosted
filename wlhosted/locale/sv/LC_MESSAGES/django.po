@@ -13,7 +13,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-12 21:44+0000\n"
 "Last-Translator: Daniel Nylander "
 "<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
@@ -26,39 +26,41 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "E-post"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Fullständigt namn"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Fakturering"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Välj den faktureringsplan du vill uppdatera"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Skapa ny faktureringsplan"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr "Kunde inte bekräfta faktureringskunden. Försök igen senare."
-
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "Du kan inte hantera den här faktureringen."
 
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "Nya betalningar via Hosted är tillfälligt pausade."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "Du kan inte hantera den här faktureringen."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -192,15 +194,21 @@ msgstr "Kontrollera din faktureringsstatus"
 msgid "Your billing plan was paid"
 msgstr "Din faktureringsplan har betalats"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Ingen matchande betalning hittades."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Tack för att du har tecknat ett hostingabonnemang. Det är nu aktivt."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -208,15 +216,19 @@ msgstr ""
 "Tack för att du har tecknat ett hostingabonnemang. Betalningen behandlas i "
 "bakgrunden."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Betalningen avvisades: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Okänd anledning"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Betalningar är tillfälligt inaktiva."
 
@@ -305,30 +317,37 @@ msgstr "Månadsvis"
 msgid "One-time"
 msgstr "Engångsbetalning"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Ny betalning"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Väntar på betalning"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Betalning avvisad"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Betalning accepterad"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Betalning har behandlats"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Betalning avbruten"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -424,9 +443,6 @@ msgstr "{} är inte ett giltigt moms-ID."
 #~ "\n"
 #~ "Din betalning på weblate.org är väntande. Vänligen följ de medföljande\n"
 #~ "instruktionerna för att slutföra betalningen.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Betalning avbruten"
 
 #~ msgid "Payment error"
 #~ msgstr "Betalningsfel"

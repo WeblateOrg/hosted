@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-05-30 00:36+0000\n"
 "Last-Translator: Automatic translation add-on <noreply-addon-"
 "autotranslate@weblate.org>\n"
@@ -23,33 +23,29 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "மின்னஞ்சல்"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "முழுப்பெயர்"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "பட்டியலிடல்"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "நீங்கள் புதுப்பிக்க விரும்பும் பட்டியலிடல் திட்டத்தைத் தேர்வுசெய்க"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "புதிய பட்டியலிடல் திட்டத்தை உருவாக்கவும்"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
-msgstr ""
-
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
 msgstr ""
 
 #: wlhosted/integrations/forms.py:159
@@ -58,6 +54,10 @@ msgstr ""
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "கொடுப்பனவுகள் தற்காலிகமாக செயலற்றவை."
+
+#: wlhosted/integrations/forms.py:176
+msgid "You cannot purchase this billing plan."
+msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -191,15 +191,21 @@ msgstr "உங்கள் பட்டியலிடல் நிலையை 
 msgid "Your billing plan was paid"
 msgstr "உங்கள் பட்டியலிடல் திட்டம் செலுத்தப்பட்டது"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "பொருந்தக்கூடிய கட்டணம் எதுவும் கிடைக்கவில்லை."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "புரவலன் திட்டத்தை வாங்கியதற்கு நன்றி, அது இப்போது செயலில் உள்ளது."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -207,15 +213,19 @@ msgstr ""
 "புரவலன் திட்டத்தை வாங்கியதற்கு நன்றி, அதற்கான கட்டணம் நிலுவையில் உள்ளது மற்றும் பின்னணியில் "
 "செயலாக்கப்படும்."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "கட்டணம் நிராகரிக்கப்பட்டது: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "தெரியாத காரணம்"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "கொடுப்பனவுகள் தற்காலிகமாக செயலற்றவை."
 
@@ -306,30 +316,37 @@ msgstr "மாதாந்திர"
 msgid "One-time"
 msgstr "ஒரு முறை"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "புதிய கட்டணம்"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "கட்டணம் காத்திருக்கிறது"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "கட்டணம் நிராகரிக்கப்பட்டது"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "கட்டணம் ஏற்றுக்கொள்ளப்பட்டது"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "கட்டண செயலாக்கப்பட்டது"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "கட்டணம் ரத்து செய்யப்பட்டது"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -427,9 +444,6 @@ msgstr "{} என்பது செல்லுபடியாகும் ம�
 #~ " வலைபெயர்ப்பு.நிறுவனத்தில் உங்கள் கட்டணம் நிலுவையில் உள்ளது. வழங்கப்பட்டதைப் "
 #~ "பின்தொடரவும் \n"
 #~ " கட்டணத்தை முடிக்க வழிமுறைகள்.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "கட்டணம் ரத்து செய்யப்பட்டது"
 
 #~ msgid "Payment error"
 #~ msgstr "பணம் செலுத்துவதில் பிழை"

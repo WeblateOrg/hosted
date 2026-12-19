@@ -15,11 +15,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-16 03:51+0000\n"
 "Last-Translator: Jim Kats <jimkats1@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Greek <https://hosted.weblate.org/projects/weblate/hosted/el/>"
-"\n"
+"Language-Team: Greek <https://hosted.weblate.org/projects/weblate/hosted/el/"
+">\n"
 "Language: el\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -27,41 +27,43 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "Ηλεκτρονικό ταχυδρομείο"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Πλήρες όνομα"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Χρέωση"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Επιλέξτε το σχέδιο χρέωσης που θέλετε να ενημερώσετε"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Δημιουργία νέου σχεδίου χρέωσης"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Δεν ήταν δυνατή η επιβεβαίωση του πελάτη χρέωσης. Δοκιμάστε ξανά αυτήν τη "
 "χρέωση αργότερα."
 
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "Δεν μπορείτε να διαχειριστείτε αυτήν τη χρέωση."
-
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "Οι νέες πληρωμές του Hosted είναι προσωρινά σε παύση."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "Δεν μπορείτε να διαχειριστείτε αυτήν τη χρέωση."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -196,16 +198,22 @@ msgstr "Ελέγξτε την κατάσταση χρέωσής σας"
 msgid "Your billing plan was paid"
 msgstr "Το πρόγραμμα χρέωσής σας πληρώθηκε"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Δεν βρέθηκε αντίστοιχη πληρωμή."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr ""
 "Σας ευχαριστούμε που αγοράσατε ένα πρόγραμμα φιλοξενίας, είναι πλέον ενεργό."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -213,15 +221,19 @@ msgstr ""
 "Σας ευχαριστούμε που αγοράσατε ένα πρόγραμμα φιλοξενίας, η πληρωμή του "
 "εκκρεμεί και θα υποβληθεί σε επεξεργασία στο παρασκήνιο."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Η πληρωμή απορρίφθηκε: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Άγνωστος λόγος"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Οι πληρωμές είναι προσωρινά ανενεργές."
 
@@ -313,30 +325,37 @@ msgstr "Μηνιαία"
 msgid "One-time"
 msgstr "Εφάπαξ"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Νέα πληρωμή"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Εν αναμονή πληρωμής"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Η πληρωμή απορρίφθηκε"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Η πληρωμή έγινε αποδεκτή"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Η πληρωμή διεκπεραιώθηκε"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Η πληρωμή ακυρώθηκε"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -434,9 +453,6 @@ msgstr "Το {} δεν είναι έγκυρος ΑΦΜ."
 #~ "Η πληρωμή σας στο weblate.org εκκρεμεί. Παρακάλω ακολουθήστε τις "
 #~ "παρεχόμενες\n"
 #~ "οδηγίες για την ολοκλήρωση της πληρωμής.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Η πληρωμή ακυρώθηκε"
 
 #~ msgid "Payment error"
 #~ msgstr "Σφάλμα πληρωμής"
