@@ -9,15 +9,16 @@
 # zenobit <zenobit@disroot.org>, 2025.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Adam Havránek <helak@users.noreply.hosted.weblate.org>, 2026.
+# Fjuro <fjuro@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-13 14:03+0000\n"
-"Last-Translator: Adam Havránek <helak@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Czech <https://hosted.weblate.org/projects/weblate/hosted/cs/"
-">\n"
+"PO-Revision-Date: 2026-12-20 19:51+0000\n"
+"Last-Translator: Fjuro <fjuro@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Czech <https://hosted.weblate.org/projects/weblate/hosted/cs/>"
+"\n"
 "Language: cs\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -58,10 +59,8 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "Služba nových hostovaných plateb je dočasně pozastavena."
 
 #: wlhosted/integrations/forms.py:176
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "Tuto fakturaci nemůžete spravovat."
+msgstr "Toto předplatné si nemůžete zakoupit."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -204,6 +203,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Vaše platba byla obdržena a vyžaduje kontrolu. Váš plán hostingu nebyl "
+"změněn."
 
 #: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -219,7 +220,7 @@ msgstr ""
 
 #: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Tento způsob platby není k dispozici při lokální platbě."
 
 #: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
@@ -346,11 +347,9 @@ msgid "Payment processed"
 msgstr "Platba zpracována"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Platba zrušena"
+msgstr "Zrušeno"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
