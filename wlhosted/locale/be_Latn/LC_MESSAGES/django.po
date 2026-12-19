@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-05-30 00:36+0000\n"
 "Last-Translator: Automatic translation add-on <noreply-addon-"
 "autotranslate@weblate.org>\n"
@@ -24,33 +24,29 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "El. pošta"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Poŭnaje іmia"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Aplata"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Abyary'cze tary'fny' plan dlya abnaўlennya"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Stvary'cz' novy' tary'fny' plan"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
-msgstr ""
-
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
 msgstr ""
 
 #: wlhosted/integrations/forms.py:159
@@ -59,6 +55,10 @@ msgstr ""
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "Placzyazhy' chasova neakty'ўny'ya."
+
+#: wlhosted/integrations/forms.py:176
+msgid "You cannot purchase this billing plan."
+msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -191,15 +191,21 @@ msgstr "Praviercie stan vašych aplat"
 msgid "Your billing plan was paid"
 msgstr "Vash tary'fny' plan aplachany'"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Nyama adpavednaj aplaty'."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Dzyakuem za naby'czczyo plana xosty'ngu. YOn uzho dzejnіchae."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -207,15 +213,19 @@ msgstr ""
 "Dzyakuem za naby'czczyo plana xosty'ngu. Aplata yashche' apraczoўvaeczcza ў "
 "fonavy'm re'zhy'me."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Placzezh adxіleny': {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Nevyadomaya pry'chy'na"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Placzyazhy' chasova neakty'ўny'ya."
 
@@ -307,30 +317,35 @@ msgstr "Štomiesiac"
 msgid "One-time"
 msgstr "Adnarazova"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Novy' placzezh"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Placzezh u chakannі"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Placzezh adxіleny'"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Placzezh pry'nyaty'"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Placzezh apraczavany'"
+
+#: wlhosted/payments/models.py:273
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr ""
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."

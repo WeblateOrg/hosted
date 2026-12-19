@@ -21,11 +21,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-12 14:40+0000\n"
 "Last-Translator: VfBFan <vfbfan@users.noreply.hosted.weblate.org>\n"
-"Language-Team: German <https://hosted.weblate.org/projects/weblate/hosted/"
-"de/>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/weblate/hosted/de/"
+">\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -33,41 +33,43 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "E-Mail-Adresse"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Vollständiger Name"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Abrechnung"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Wählen Sie das Abrechnungsmodell aus, das Sie aktualisieren möchten"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Neues Abrechnungsmodell erstellen"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Der Rechnungsempfänger konnte nicht bestätigt werden. Bitte versuchen Sie "
 "die Abrechnung später erneut."
 
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "Sie können diese Abrechnung nicht verwalten."
-
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "Neue gehostete Zahlungen sind vorübergehend ausgesetzt."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "Sie können diese Abrechnung nicht verwalten."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -204,15 +206,21 @@ msgstr "Prüfen Sie Ihren Rechnungsstatus"
 msgid "Your billing plan was paid"
 msgstr "Ihr Abrechnungsmodell wurde bezahlt"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Keine passende Zahlung gefunden."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Vielen Dank für den Kauf eines Hosting-Pakets, es ist nun aktiv."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -220,15 +228,19 @@ msgstr ""
 "Vielen Dank für den Kauf eines Hosting-Pakets, die Zahlung dafür steht noch "
 "aus und wird im Hintergrund verarbeitet."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Die Zahlung wurde zurückgewiesen: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Aus unbekanntem Grund"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Zahlungen sind vorübergehend inaktiv."
 
@@ -322,30 +334,37 @@ msgstr "Monatlich"
 msgid "One-time"
 msgstr "Einmalig"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Neue Zahlung"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Auf Zahlung wartend"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Zahlung abgelehnt"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Zahlung akzeptiert"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Zahlung verarbeitet"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Zahlung storniert"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -443,9 +462,6 @@ msgstr "{} ist keine gültige Umsatzsteuer-ID."
 #~ "Ihre Zahlung an weblate.org ist noch ausstehend. Bitte folgen Sie den "
 #~ "angegebenen\n"
 #~ "Anweisungen, um die Zahlung abzuschließen.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Zahlung storniert"
 
 #~ msgid "Payment error"
 #~ msgstr "Zahlungsfehler"

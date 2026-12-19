@@ -14,7 +14,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-14 08:54+0000\n"
 "Last-Translator: Priit Jõerüüt <jrthwlate@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Estonian <https://hosted.weblate.org/projects/weblate/hosted/"
@@ -26,41 +26,43 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "E-posti aadress"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Täisnimi"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Arveldamine"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Vali arvelduskava, mida sa soovid uuendada"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Loo uus arvelduskava"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Arve saajat ei õnnestunud tuvastada. Palun proovi arve esitamist hiljem "
 "uuesti."
 
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "Sa ei saa seda arveldust hallata."
-
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "Uus majutusteenuse makseliides ajutiselt ei tööta."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "Sa ei saa seda arveldust hallata."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -194,15 +196,21 @@ msgstr "Vaata oma arvelduste olekut"
 msgid "Your billing plan was paid"
 msgstr "Sinu arvelduskava eest on tasutud"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Vastavat makset ei leitud."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr "Suur tänu tellimuse eest, sinu valitud teenused on nüüd kasutatavad."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -210,15 +218,19 @@ msgstr ""
 "Suur tänu tellimuse eest, sinu tehtud makse on ootel seni, kuni seda taustal "
 "töödeldakse."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Makse lükati tagasi: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Tundmatu põhjus"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Makseliides ajutiselt ei tööta."
 
@@ -307,30 +319,37 @@ msgstr "Kord kuus"
 msgid "One-time"
 msgstr "Ühekordne"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Uus makse"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Ootan makset"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Makse on tagasi lükatud"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Makse on vastu võetud"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Makse on töödeldud"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Makse tühistatud"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -424,9 +443,6 @@ msgstr "{} ei ole korrektne KMKR."
 #~ "\n"
 #~ "Sinul on weblate.org saidis ootel makse. Makse tegemiseks\n"
 #~ "palun järgi seda juhendit.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Makse tühistatud"
 
 #~ msgid "Payment error"
 #~ msgstr "Viga maksel"

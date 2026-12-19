@@ -9,55 +9,57 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-11 22:03-0600\n"
+"POT-Creation-Date: 2026-12-18 19:58-0600\n"
 "PO-Revision-Date: 2026-12-14 20:46+0000\n"
 "Last-Translator: Aindriú Mac Giolla Eoin "
 "<aindriu80@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Irish <https://hosted.weblate.org/projects/weblate/hosted/ga/>"
-"\n"
+"Language-Team: Irish <https://hosted.weblate.org/projects/weblate/hosted/ga/"
+">\n"
 "Language: ga\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=5; plural=n==1 ? 0 : n==2 ? 1 : (n>2 && n<7) ? 2 :(n>"
-"6 && n<11) ? 3 : 4;\n"
+"Plural-Forms: nplurals=5; plural=n==1 ? 0 : n==2 ? 1 : (n>2 && n<7) ? 2 :"
+"(n>6 && n<11) ? 3 : 4;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:79
+#: wlhosted/integrations/forms.py:81
 msgid "E-mail"
 msgstr "R-phost"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:83
 msgid "Full name"
 msgstr "Ainm iomlán"
 
-#: wlhosted/integrations/forms.py:90
+#: wlhosted/integrations/forms.py:92
 msgid "Billing"
 msgstr "Billeáil"
 
-#: wlhosted/integrations/forms.py:91
+#: wlhosted/integrations/forms.py:93
 msgid "Choose the billing plan you want to update"
 msgstr "Roghnaigh an plean billeála is mian leat a nuashonrú"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:94
 msgid "Create new billing plan"
 msgstr "Cruthaigh plean billeála nua"
 
-#: wlhosted/integrations/forms.py:150
+#: wlhosted/integrations/forms.py:152
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Níorbh fhéidir an custaiméir billeála a dheimhniú. Bain triail as an "
 "mbilleáil seo arís níos déanaí, le do thoil."
 
-#: wlhosted/integrations/forms.py:154
-msgid "You cannot manage this billing."
-msgstr "Ní féidir leat an billeáil seo a bhainistiú."
-
 #: wlhosted/integrations/forms.py:159
 #: wlhosted/integrations/templates/hosted/create.html:15
 msgid "New Hosted payments are temporarily paused."
 msgstr "Tá íocaíochtaí nua óstáilte curtha ar sos go sealadach."
+
+#: wlhosted/integrations/forms.py:176
+#, fuzzy
+#| msgid "You cannot manage this billing."
+msgid "You cannot purchase this billing plan."
+msgstr "Ní féidir leat an billeáil seo a bhainistiú."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -192,16 +194,22 @@ msgstr "Seiceáil stádas do bhilleála"
 msgid "Your billing plan was paid"
 msgstr "Íocadh do phlean billeála"
 
-#: wlhosted/integrations/views.py:279
+#: wlhosted/integrations/views.py:344
 msgid "No matching payment found."
 msgstr "Níor aimsíodh aon íocaíocht chomhoiriúint."
 
-#: wlhosted/integrations/views.py:287
+#: wlhosted/integrations/views.py:354
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
 msgstr ""
 "Go raibh maith agat as plean óstála a cheannach. Tá sé gníomhach anois."
 
-#: wlhosted/integrations/views.py:295
+#: wlhosted/integrations/views.py:368
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -209,15 +217,19 @@ msgstr ""
 "Go raibh maith agat as plean óstála a cheannach, tá an íocaíocht ar "
 "feitheamh agus próiseálfar í sa chúlra."
 
-#: wlhosted/integrations/views.py:308
+#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+
+#: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
 msgstr "Diúltaíodh an íocaíocht: {}"
 
-#: wlhosted/integrations/views.py:309
+#: wlhosted/integrations/views.py:392
 msgid "Unknown reason"
 msgstr "Fáth anaithnid"
 
-#: wlhosted/integrations/views.py:325
+#: wlhosted/integrations/views.py:408
 msgid "Payments are temporarily inactive."
 msgstr "Níl na híocaíochtaí gníomhach faoi láthair."
 
@@ -309,30 +321,37 @@ msgstr "Míosúil"
 msgid "One-time"
 msgstr "Aon uaire"
 
-#: wlhosted/payments/models.py:267
+#: wlhosted/payments/models.py:268
 msgctxt "Payment state"
 msgid "New payment"
 msgstr "Íocaíocht nua"
 
-#: wlhosted/payments/models.py:268
+#: wlhosted/payments/models.py:269
 msgctxt "Payment state"
 msgid "Awaiting payment"
 msgstr "Ag feitheamh ar íocaíocht"
 
-#: wlhosted/payments/models.py:269
+#: wlhosted/payments/models.py:270
 msgctxt "Payment state"
 msgid "Payment rejected"
 msgstr "Diúltaíodh an íocaíocht"
 
-#: wlhosted/payments/models.py:270
+#: wlhosted/payments/models.py:271
 msgctxt "Payment state"
 msgid "Payment accepted"
 msgstr "Glacadh an íocaíocht"
 
-#: wlhosted/payments/models.py:271
+#: wlhosted/payments/models.py:272
 msgctxt "Payment state"
 msgid "Payment processed"
 msgstr "Próiseáladh an íocaíocht"
+
+#: wlhosted/payments/models.py:273
+#, fuzzy
+#| msgid "Payment cancelled"
+msgctxt "Payment state"
+msgid "Cancelled"
+msgstr "Cuireadh an íocaíocht ar ceal"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -430,9 +449,6 @@ msgstr "Ní ID CBL bailí é {}."
 #~ "Tá d'íocaíocht ar weblate.org ar feitheamh. Lean an méid atá curtha ar "
 #~ "fáil le do thoil\n"
 #~ "treoracha chun an íocaíocht a chríochnú.\n"
-
-#~ msgid "Payment cancelled"
-#~ msgstr "Cuireadh an íocaíocht ar ceal"
 
 #~ msgid "Payment error"
 #~ msgstr "Tharla earráid leis an íocaíocht"
