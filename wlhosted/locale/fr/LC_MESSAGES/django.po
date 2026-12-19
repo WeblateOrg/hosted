@@ -11,16 +11,17 @@
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Mickaël Binos <mickael81@users.noreply.hosted.weblate.org>, 2026.
 # Christian Wia <christianwia@users.noreply.hosted.weblate.org>, 2026.
+# GitHub webhook <noreply-webhook-github-integration@weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-16 03:51+0000\n"
-"Last-Translator: Christian Wia "
-"<christianwia@users.noreply.hosted.weblate.org>\n"
-"Language-Team: French <https://hosted.weblate.org/projects/weblate/hosted/fr/"
-">\n"
+"PO-Revision-Date: 2026-12-19 02:08+0000\n"
+"Last-Translator: GitHub webhook <noreply-webhook-github-"
+"integration@weblate.org>\n"
+"Language-Team: French <https://hosted.weblate.org/projects/weblate/hosted/"
+"fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -354,11 +355,9 @@ msgid "Payment processed"
 msgstr "Paiement terminé"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Paiement annulé"
+msgstr "Annulé"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
