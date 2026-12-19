@@ -14,13 +14,15 @@
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Rumuz AGO <rumuzago@users.noreply.hosted.weblate.org>, 2026.
 # Kaya Zeren <kayazeren@users.noreply.hosted.weblate.org>, 2026.
+# GitHub webhook <noreply-webhook-github-integration@weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-18 17:05+0000\n"
-"Last-Translator: Kaya Zeren <kayazeren@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-19 02:09+0000\n"
+"Last-Translator: GitHub webhook <noreply-webhook-github-"
+"integration@weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/weblate/hosted/"
 "tr/>\n"
 "Language: tr\n"
@@ -350,11 +352,9 @@ msgid "Payment processed"
 msgstr "Ödeme işlendi"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Ödeme iptal edildi"
+msgstr "İptal edildi"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
