@@ -18,9 +18,8 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-19 02:08+0000\n"
-"Last-Translator: GitHub webhook <noreply-webhook-github-"
-"integration@weblate.org>\n"
+"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"Last-Translator: justcontributor <kty5663@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/weblate/hosted/"
 "ko/>\n"
 "Language: ko\n"
@@ -61,10 +60,8 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "새 Hosted 결제가 일시적으로 중단되었습니다."
 
 #: wlhosted/integrations/forms.py:176
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "이 청구를 관리할 수 없습니다."
+msgstr "이 청구 요금제를 구매할 수 없습니다."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -201,7 +198,7 @@ msgstr "일치하는 결제를 찾을 수 없습니다."
 msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
-msgstr ""
+msgstr "결제가 수신되었으나 검토가 필요합니다. 호스팅 요금제가 변경되지 않았습니다."
 
 #: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -217,7 +214,7 @@ msgstr ""
 
 #: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "이 결제를 현지 결제 수단으로 진행할 수 없습니다."
 
 #: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
