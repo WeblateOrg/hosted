@@ -17,9 +17,9 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-19 02:08+0000\n"
-"Last-Translator: GitHub webhook <noreply-webhook-github-"
-"integration@weblate.org>\n"
+"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"Last-Translator: Christian Wia "
+"<christianwia@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/weblate/hosted/"
 "fr/>\n"
 "Language: fr\n"
@@ -62,10 +62,8 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "Les nouveaux paiements Hosted sont temporairement suspendus."
 
 #: wlhosted/integrations/forms.py:176
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "Vous ne pouvez pas gérer cette facture."
+msgstr "Vous ne pouvez pas acheter ce plan de facturation."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -209,6 +207,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Votre paiement a été reçu et doit être vérifié. Votre plan d'hébergement n'a "
+"pas été modifié."
 
 #: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -226,7 +226,7 @@ msgstr ""
 
 #: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Cette facture ne peut pas être sortie localement."
 
 #: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
