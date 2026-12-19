@@ -13,9 +13,9 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-14 08:54+0000\n"
-"Last-Translator: Любомир Василев "
-"<lyubomirv@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"Last-Translator: Любомир Василев <lyubomirv@users.noreply.hosted.weblate.org>"
+"\n"
 "Language-Team: Bulgarian <https://hosted.weblate.org/projects/weblate/hosted/"
 "bg/>\n"
 "Language: bg\n"
@@ -58,10 +58,8 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "Новите плащанията за хостинг са временно преустановени."
 
 #: wlhosted/integrations/forms.py:176
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "Не може да управлявате това таксуване."
+msgstr "Не може да закупите този план за таксуване."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -205,6 +203,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Вашето плащане беше получено и се нуждае от преглед. Планът за хостинг не е "
+"променен."
 
 #: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -220,7 +220,7 @@ msgstr ""
 
 #: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Това таксуване не е налично за местни плащания."
 
 #: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
@@ -347,11 +347,9 @@ msgid "Payment processed"
 msgstr "Плащането е обработено"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Плащането е отменено"
+msgstr "Отменено"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
