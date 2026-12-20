@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-18 14:51+0000\n"
+"PO-Revision-Date: 2026-12-20 19:51+0000\n"
 "Last-Translator: Milo Ivir <milotype@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Croatian <https://hosted.weblate.org/projects/weblate/hosted/"
 "hr/>\n"
@@ -56,10 +56,8 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "Nova Hosted plaćanja su privremeno pauzirana."
 
 #: wlhosted/integrations/forms.py:176
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "Ne možeš upravljati ovom naplatom."
+msgstr "Ne možeš kupiti ovaj plan naplate."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -201,6 +199,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Tvoja je uplata primljena i mora se pregledati. Tvoja se tarifa hostinga "
+"nije promijenila."
 
 #: wlhosted/integrations/views.py:360
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -216,7 +216,7 @@ msgstr ""
 
 #: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Ova naplata nije dostupna za lokalno plaćanje."
 
 #: wlhosted/integrations/views.py:391
 msgid "The payment was rejected: {}"
@@ -341,11 +341,9 @@ msgid "Payment processed"
 msgstr "Plaćanje je obrađeno"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Plaćanje otkazano"
+msgstr "Stornirano"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
