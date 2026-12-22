@@ -596,6 +596,10 @@ class PaymentTest(TestCase):
         self.client.post(url, params)
         bill = Billing.objects.get()
         self.assertEqual(bill.state, Billing.STATE_TERMINATED)
+        self.assertEqual(
+            BillingSyncState.objects.get(pk=bill.pk).payload["workspace_name"],
+            str(bill.workspace_id),
+        )
         self.assertFalse(Payment.objects.exists())
         self.assertFalse(Customer.objects.exists())
         customer = Customer.objects.create(origin=get_origin(), user_id=-1)
@@ -723,6 +727,28 @@ class PaymentTest(TestCase):
             Payment.objects.get(customer=customer).state, Payment.PROCESSED
         )
         self.assertIsNone(bill.billinglog_set.get(event=BillingEvent.PAYMENT).user)
+
+    @override_settings(PAYMENT_SNAPSHOT_ENABLED=True)
+    @patch("wlhosted.integrations.snapshots.post_snapshot")
+    def test_trial_outstanding_payment(self, post: Mock) -> None:
+        bill = self.create_trial()
+        post.return_value = 409, {"billing": bill.pk, "error": "outstanding_payment"}
+        for period in ("m", "y"):
+            with self.subTest(period=period):
+                response = self.client.post(
+                    reverse("create-billing"),
+                    {"billing": bill.pk, "plan": self.plan_a.pk, "period": period},
+                    follow=True,
+                )
+                self.assertContains(
+                    response, f"An earlier payment for billing {bill.pk}"
+                )
+                self.assertEqual(response.context["billing"], bill)
+                self.assertEqual(response.context["selected_plan"], self.plan_a)
+                self.assertNotContains(response, "Create new billing plan")
+        self.assertEqual(Billing.objects.get(), bill)
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(Customer.objects.exists())
 
     def test_legacy_payment_cutover(self) -> None:
         self.create_payment()

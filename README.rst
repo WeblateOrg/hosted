@@ -190,6 +190,37 @@ human user with an unrestricted workspace team membership granting
 ``workspace.edit_members``. Global billing administrators and superusers need
 that membership too. A new billing grants its purchaser workspace ownership.
 
+Blocked trial upgrades
+~~~~~~~~~~~~~~~~~~~~~~
+
+For HTTP 409 ``outstanding_payment``, keep the trial billing and its projects
+together. A checkout started before migration can block registration even
+when the trial has no invoices. Background synchronization skips these
+unlinked trials. Check the current evidence in the website Django shell,
+substituting the original trial billing ID for ``42``.
+
+.. code-block:: python
+
+   from weblate_web.hosted_association import registration_evidence
+   from weblate_web.payments.models import Payment
+
+   billing = 42
+   print(registration_evidence([billing]))
+   for payment in Payment.objects.filter(extra__billing__in=[billing, str(billing)]):
+       print(payment.created, payment.get_state_display(), payment.backend,
+             payment.customer_id, payment.extra.get("period"), payment.invoice,
+             payment.draft_invoice_id, payment.paid_invoice_id, payment.repeat_id)
+
+Match each attempt to the Hosted payment initiation log and the private
+website payment report. Check for provider activity, notifications, invoice
+links and settlement holds. Reconcile pending or accepted payments first.
+For an intended legacy purchase, follow the reviewed access procedure above
+and resume the original checkout. For confirmed abandoned, unstarted attempts,
+record cancellation on the website after review. Preserve the payment records.
+When the lookup returns ``none``, retry checkout on the original trial.
+If it returns ``history`` or ``linked``, synchronize the billing and verify
+coverage before asking the customer to pay.
+
 Coordinated staging acceptance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

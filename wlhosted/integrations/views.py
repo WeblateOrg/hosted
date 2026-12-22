@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import BadRequest, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, BadRequest, ValidationError
 from django.core.signing import BadSignature, SignatureExpired, dumps, loads
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseRedirect, JsonResponse
@@ -413,15 +413,10 @@ class CreateBillingView(FormView):
             form.add_error(None, exc)
             if billing := form.cleaned_data.get("billing"):
                 messages.error(self.request, exc.messages[0])
-                return redirect(
-                    reverse(
-                        "create-billing",
-                        query={
-                            "billing": billing.pk,
-                            "plan": form.cleaned_data["plan"].pk,
-                        },
-                    )
-                )
+                query = {"billing": billing.pk, "plan": form.cleaned_data["plan"].pk}
+                if form.has_error(NON_FIELD_ERRORS, "outstanding_payment"):
+                    query["upgrade"] = 1
+                return redirect(reverse("create-billing", query=query))
             return self.form_invalid(form)
         return HttpResponseRedirect(payment.get_payment_url())
 
