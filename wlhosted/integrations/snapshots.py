@@ -39,6 +39,10 @@ class RetrySnapshot(SnapshotError):
     """Delivery can be retried without capturing a new snapshot."""
 
 
+class OutstandingPayment(SnapshotError):
+    """An earlier payment blocks registration of a new customer."""
+
+
 def next_timestamp(state: BillingSyncState) -> datetime:
     now = timezone.now()
     for previous in (state.snapshot_at, state.acknowledged_at):
@@ -106,7 +110,8 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
             else billing_registration(billing),
             "deleted": deleted,
             "workspace_id": str(billing.workspace_id),
-            "workspace_name": billing.workspace.name,
+            "workspace_name": billing.workspace.name.strip()
+            or str(billing.workspace_id),
             "customer_name": billing.customer_name,
             "plan": billing.plan.slug,
             "state": "terminated"
@@ -204,11 +209,15 @@ def delivery_payload(state: BillingSyncState, *, checkout: bool) -> dict[str, ob
     return payload
 
 
-def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
-    payload = delivery_payload(state, checkout=checkout)
+def send_snapshot(billing_id: int, payload: dict[str, object]) -> dict[str, object]:
     status, body = post_snapshot(payload)
     if status == 409:
-        LOGGER.error("Hosted billing %s association conflict: %s", state.pk, body)
+        LOGGER.error("Hosted billing %s association conflict: %s", billing_id, body)
+        if (
+            body.get("error") == "outstanding_payment"
+            and body.get("billing") == billing_id
+        ):
+            raise OutstandingPayment(f"Billing {billing_id} has an outstanding payment")
         if body.get("error") == "payment_unavailable":
             raise RetrySnapshot("Historical payment unavailable")
         # This conflict is specific to an already linked service, including
@@ -216,13 +225,19 @@ def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
         conflict_customer = body.get("customer_id")
         if (
             body.get("error") == "payment_customer_conflict"
-            and body.get("billing") == state.pk
+            and body.get("billing") == billing_id
             and type(conflict_customer) is int
             and conflict_customer > 0
         ):
             status, body = post_snapshot({**payload, "payment_ids": []})
     if status != 200:
-        raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
+        raise SnapshotError(f"Billing {billing_id}: website returned HTTP {status}")
+    return body
+
+
+def deliver(state: BillingSyncState, *, checkout: bool = False) -> int | None:
+    payload = delivery_payload(state, checkout=checkout)
+    body = send_snapshot(state.pk, payload)
     if body.get("deleted") is True:
         if (
             payload.get("registration") != "if_present"

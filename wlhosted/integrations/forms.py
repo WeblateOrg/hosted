@@ -43,7 +43,12 @@ from wlhosted.integrations.models import (
     add_billing_owner,
     purchasable_billings,
 )
-from wlhosted.integrations.snapshots import SnapshotError, capture, deliver
+from wlhosted.integrations.snapshots import (
+    OutstandingPayment,
+    SnapshotError,
+    capture,
+    deliver,
+)
 from wlhosted.integrations.utils import get_origin
 from wlhosted.payments.models import Customer, Payment, date_format, get_period_delta
 
@@ -143,6 +148,15 @@ class BillingForm(ChooseBillingForm):
             self.cleaned_data["billing"] = billing
         try:
             customer = billing_customer(billing.pk)
+        except OutstandingPayment as exc:
+            raise ValidationError(
+                _(
+                    "An earlier payment for billing %(billing)s is still open. "
+                    "Please contact support before starting another purchase."
+                ),
+                code="outstanding_payment",
+                params={"billing": billing.pk},
+            ) from exc
         except (SnapshotError, OperationalError, Customer.DoesNotExist) as exc:
             LOGGER.exception(
                 "Cannot resolve Hosted customer for billing %s", billing.pk
