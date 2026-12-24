@@ -23,13 +23,14 @@
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>, 2026.
 # eer four <eer2026@yeah.net>, 2026.
+# serenmoon <serenmoon@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-18 19:58-0600\n"
-"PO-Revision-Date: 2026-12-23 11:51+0000\n"
-"Last-Translator: eer four <eer2026@yeah.net>\n"
+"PO-Revision-Date: 2026-12-24 23:51+0000\n"
+"Last-Translator: serenmoon <serenmoon@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/weblate/hosted/zh_Hans/>\n"
 "Language: zh_Hans\n"
@@ -71,7 +72,7 @@ msgstr "新的托管服务付款被临时暂停。"
 
 #: wlhosted/integrations/forms.py:176
 msgid "You cannot purchase this billing plan."
-msgstr ""
+msgstr "您无法购买此计费计划。"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
