@@ -51,7 +51,12 @@ from wlhosted.integrations.models import (
     add_billing_owner,
     handle_received_payment,
 )
-from wlhosted.integrations.ownership import billing_aliases, payment_billing_id
+from wlhosted.integrations.ownership import (
+    Owner,
+    billing_aliases,
+    ownership,
+    payment_billing_id,
+)
 from wlhosted.integrations.releases import send_release
 from wlhosted.integrations.snapshots import (
     RetrySnapshot,
@@ -494,6 +499,71 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.bill.refresh_from_db()
         self.assertFalse(self.bill.is_libre)
         self.assertTrue(self.bill.paid)
+
+    @override_settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True)
+    def test_external_activity_and_website_children(self):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        state = capture_existing(self.bill.pk)
+        evidence = state.payload["recurring_activity"]
+        self.assertEqual(evidence["service"], 123)
+        self.assertFalse(evidence["has_project_admin"])
+        parent = Payment.objects.create(
+            customer=self.customer,
+            amount=20,
+            state=Payment.PROCESSED,
+            extra={"billing": self.bill.pk},
+            recurring="m",
+            backend="thepay2-card",
+        )
+        child = Payment.objects.create(
+            customer=self.customer,
+            amount=30,
+            state=Payment.ACCEPTED,
+            repeat=parent,
+            backend=parent.backend,
+            extra={
+                "hosted_checkout": True,
+                "service": 123,
+                "hosted_billing": self.bill.pk,
+                "subscription": 456,
+                "hosted_automatic": True,
+                "hosted_generation": 1,
+            },
+        )
+        self.assertEqual(ownership(child), Owner.WEBSITE)
+        pending_payments()
+        child.refresh_from_db()
+        self.assertEqual(child.state, Payment.ACCEPTED)
+        self.assertNotIn(
+            str(child.pk), capture_existing(self.bill.pk).payload["payment_ids"]
+        )
+        with self.settings(PAYMENT_WEBSITE_CHECKOUT_ENABLED=False):
+            self.sync()
+            self.bill.refresh_from_db()
+            self.assertIsNotNone(checkout_url(self.bill, self.user))
+        child.extra["billing"] = self.bill.pk
+        self.assertEqual(ownership(child), Owner.CONFLICT)
+
+    @override_settings(
+        PAYMENT_RECURRING_ACTIVITY_ENABLED=True, BILLING_INACTIVE_RECURRING_DAYS=180
+    )
+    def test_inactive_external_workspace(self):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        project = Project.objects.create(name="Project", slug="inactive-project")
+        self.bill.add_project(project)
+        stamp = timezone.now() - timedelta(days=181)
+        with patch.object(Billing, "get_latest_upstream_commit", return_value=stamp):
+            data = capture_existing(self.bill.pk).payload["recurring_activity"]
+        self.assertTrue(data["has_projects"])
+        self.assertEqual(data["findings"]["latest_commit"], stamp.isoformat())
+        with self.settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=False):
+            self.assertNotIn(
+                "recurring_activity", capture_existing(self.bill.pk).payload
+            )
 
     def test_existing_purchase(self):
         payment = Payment.objects.create(
