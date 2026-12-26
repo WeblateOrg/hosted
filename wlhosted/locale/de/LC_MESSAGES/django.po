@@ -23,10 +23,10 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"PO-Revision-Date: 2026-12-27 05:45+0000\n"
 "Last-Translator: VfBFan <vfbfan@users.noreply.hosted.weblate.org>\n"
-"Language-Team: German <https://hosted.weblate.org/projects/weblate/hosted/de/"
-">\n"
+"Language-Team: German <https://hosted.weblate.org/projects/weblate/hosted/"
+"de/>\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -60,6 +60,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"Eine frühere Zahlung für die Abrechnung %(billing)s ist noch offen. Bitte "
+"wenden Sie sich an den Support, bevor Sie einen weiteren Kauf tätigen."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -106,21 +108,23 @@ msgstr "Abrechnungsmodell erstellen"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Kommerzielle Zahlungen für diesen Arbeitsbereich werden über die Weblate-"
+"Website abgewickelt."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Ihre Zahlung an weblate.org"
+msgstr "Abonnement auf weblate.org verwalten"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Checkout ist vorübergehend nicht verfügbar, da die Abrechnung gerade "
+"synchronisiert wird."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Abrechnungsverlauf und Rechnungen anzeigen"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
