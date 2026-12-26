@@ -916,3 +916,69 @@ A website missing recovery support will fail this readiness check.
 Production activation requires step 07 recurring and cancellation migration,
 reviewed financial evidence, completed cross-repository tests and explicit
 operator approval. No bulk transition is provided.
+
+Website recurring payments (step 07)
+-------------------------------------
+
+Use the website's ``HOSTED-SYNC.md`` step 07 runbook with sandbox credentials.
+Keep the core version 1 policy and step 06 reservations on every process.
+Local billings retain the existing checkout, automatic charges and reminders.
+A reservation stops local repeats under the billing lock. External billings
+stay external through delivery failures and feature pauses. Hosted enforces
+the plan, grace period and removal deadlines throughout.
+
+Deploy the website migration ``0069_hosted_recurring`` and compatible
+snapshot receiver first. Deploy all Hosted web, worker and beat processes,
+run ``weblate migrate`` and drain older workers. The new
+``PAYMENT_RECURRING_ACTIVITY_ENABLED`` setting defaults to false. Enable it
+on staging with signed snapshots and restart beat and workers. Every five
+minutes Hosted queues fresh external snapshots. For an external reservation
+with matching identity, the optional ``recurring_activity`` object contains
+version 1, applied service, subscription and revision, project presence,
+project administrator presence, pending cancellation, inactivity and notice
+days, and the core inactivity findings with their original timestamps.
+Workspace owners and project administrators are different checks.
+
+After step 06 activation and acknowledged external publication, run on Hosted:
+
+.. code-block:: console
+
+   weblate sync_hosted_billings 42
+   weblate hosted_checkout status --billing 42 --format=json
+   umask 077
+   weblate hosted_cutover subscriptions > hosted-subscriptions.json
+
+Wait for matching snapshot and acknowledgement timestamps before exporting.
+Transfer the complete private export securely. On the website allowlist
+``(123, 42)`` for recurring billing, leave automatic execution off, and run:
+
+.. code-block:: console
+
+   ./manage.py activate_hosted_recurring --service 123 --billing 42 --hosted-inventory hosted-subscriptions.json --reason "Step 07 sandbox" --format=json
+   ./manage.py activate_hosted_recurring --service 123 --billing 42 --hosted-inventory hosted-subscriptions.json --reason "Step 07 sandbox" --format=json --apply
+
+Require a clean preview. The website owns cancellation, inactivity warnings
+and renewal notifications after transfer, including when charges are paused.
+Keep the website management link available to authorized workspace owners.
+A stale or missing snapshot, no projects, or no project administrators blocks
+charging. Inactivity pauses charging immediately. Recovery clears the pause
+and continued inactivity through the notice deadline disables renewal.
+
+Verify against two PostgreSQL databases with sandbox providers. Run
+``./manage.py recurring_payments`` twice on the isolated website and
+``./manage.py process_payments`` after simulating provider acceptance.
+Check exactly one renewal and one new entitlement. The website child has
+``hosted_checkout``, ``hosted_automatic``, ``hosted_generation``, ``service``,
+``subscription`` and ``hosted_billing`` metadata. It references the original
+card payment but has no legacy ``billing`` tag. Hosted workers must ignore
+it in all states. Never edit the original payment or restore a cancelled
+authorization from the historical pointer.
+
+Pause new submissions with ``HOSTED_RECURRING_ENABLED = False`` on the
+website. Continue signed synchronization, settlement and reconciliation.
+Investigate stale snapshots with the status and sync commands above. Check
+late legacy receipts for reconciliation holds. Resend failed entitlements
+from the website with
+``./manage.py reconcile_hosted_entitlements --billing 42 --retry-failed``.
+Never remove billing locks or roll back to workers that process website
+children. Production conversion still requires explicit approval.

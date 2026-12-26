@@ -572,6 +572,7 @@ class HostedConf(AppConf):
     WEBSITE_CHECKOUT_ENABLED = False
     WEBSITE_URL = "https://weblate.org"
     SNAPSHOT_ENABLED = False
+    RECURRING_ACTIVITY_ENABLED = False
     ENTITLEMENT_ENABLED = False
     LEGACY_PAYMENT_IDS = ()
     REDIRECT_URL = "https://weblate.org/{language}/payment/{uuid}/"

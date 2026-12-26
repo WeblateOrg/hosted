@@ -259,6 +259,10 @@ def setup_periodic_tasks(sender: Celery, **kwargs: object) -> None:
         reconcile_hosted_billings.s(),
         name="sync-hosted-billings",
     )
+    if settings.PAYMENT_RECURRING_ACTIVITY_ENABLED:
+        sender.add_periodic_task(
+            300, refresh_recurring_activity.s(), name="refresh-recurring-activity"
+        )
     sender.add_periodic_task(300, pending_payments.s(), name="pending-payments")
     sender.add_periodic_task(
         crontab(hour=8, minute=0), recurring_payments.s(), name="recurring-payments"
@@ -332,6 +336,20 @@ def sync_hosted_billing(billing_id: int | list[int]) -> None:
 def capture_hosted_snapshot(billing_id: int) -> None:
     if settings.PAYMENT_SNAPSHOT_ENABLED and capture(billing_id):
         send_hosted_snapshot.delay(billing_id)
+
+
+@app.task
+def refresh_recurring_activity() -> None:
+    if (
+        settings.PAYMENT_SNAPSHOT_ENABLED
+        and settings.PAYMENT_RECURRING_ACTIVITY_ENABLED
+    ):
+        for pk in (
+            Billing.objects.filter(payment_mode=Billing.PaymentMode.EXTERNAL)
+            .values_list("pk", flat=True)
+            .iterator()
+        ):
+            capture_hosted_snapshot.delay(pk)
 
 
 @app.task
