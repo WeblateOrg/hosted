@@ -15,9 +15,9 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-19 02:09+0000\n"
-"Last-Translator: GitHub webhook <noreply-webhook-github-"
-"integration@weblate.org>\n"
+"PO-Revision-Date: 2026-12-26 08:22+0000\n"
+"Last-Translator: Daniel Nylander "
+"<yeagersthlm2@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Swedish <https://hosted.weblate.org/projects/weblate/hosted/"
 "sv/>\n"
 "Language: sv\n"
@@ -53,6 +53,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"En tidigare betalning för fakturering %(billing)s är fortfarande öppen. "
+"Kontakta supporten innan du påbörjar ett nytt köp."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -65,15 +67,13 @@ msgid "New Hosted payments are temporarily paused."
 msgstr "Nya betalningar via Hosted är tillfälligt pausade."
 
 #: wlhosted/integrations/forms.py:191
-#, fuzzy
-#| msgid "You cannot manage this billing."
 msgid "You cannot purchase this billing plan."
-msgstr "Du kan inte hantera den här faktureringen."
+msgstr "Du kan inte köpa den här faktureringsplanen."
 
 #: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
 #: wlhosted/integrations/views.py:497
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Den här faktureringen är inte tillgänglig vid lokal utcheckning."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -99,21 +99,22 @@ msgstr "Skapa faktureringsplan"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Kommersiella betalningar för den här arbetsytan hanteras på Weblates "
+"webbplats."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Din betalning på weblate.org"
+msgstr "Hantera prenumerationen på weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Utcheckning är tillfälligt otillgänglig medan faktureringen synkroniseras."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Visa faktureringshistorik och fakturor"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
@@ -252,6 +253,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Din betalning har tagits emot och behöver granskas. Ditt värdtjänstpaket har "
+"inte ändrats."
 
 #: wlhosted/integrations/views.py:387
 msgid "Thank you for purchasing a hosting plan, it is now active."
