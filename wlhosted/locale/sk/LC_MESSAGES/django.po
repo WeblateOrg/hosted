@@ -18,10 +18,10 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"PO-Revision-Date: 2026-12-26 08:22+0000\n"
 "Last-Translator: Peter Vančo <peva@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Slovak <https://hosted.weblate.org/projects/weblate/hosted/sk/"
-">\n"
+"Language-Team: Slovak <https://hosted.weblate.org/projects/weblate/hosted/"
+"sk/>\n"
 "Language: sk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -55,6 +55,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"Predchádzajúca platba pre fakturáciu %(billing)s je stále otvorená. Pred "
+"ďalším nákupom kontaktujte podporu."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -100,21 +102,20 @@ msgstr "Vytvoriť plán fakturácie"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Komerčné platby pre tento pracovný priestor sa spravujú na webe Weblate."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Vaša platba na weblate.org"
+msgstr "Spravovať predplatné na weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
-msgstr ""
+msgstr "Pokladňa je dočasne nedostupná počas synchronizácie fakturácie."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Zobraziť históriu fakturácie a faktúry"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
