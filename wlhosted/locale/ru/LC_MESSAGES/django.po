@@ -19,13 +19,14 @@
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Andrei Stepanov <adem@users.noreply.hosted.weblate.org>, 2026.
 # Данил Костенков <danilkostenkov38@users.noreply.hosted.weblate.org>, 2026.
+# Maksim Kuleshov <mmcx@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-20 19:51+0000\n"
-"Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-27 05:45+0000\n"
+"Last-Translator: Maksim Kuleshov <mmcx@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/weblate/hosted/"
 "ru/>\n"
 "Language: ru\n"
@@ -62,6 +63,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"Предыдущий платеж по счету %(billing)s все еще не завершен. Пожалуйста, "
+"свяжитесь со службой поддержки, прежде чем оформлять новую покупку."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -108,21 +111,23 @@ msgstr "Создать тарифный план"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Коммерческие платежи для этого рабочего пространства осуществляются на веб-"
+"сайте Weblate."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Ваш платёж на weblate.org"
+msgstr "Управление подпиской на сайте weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Оформление заказа временно недоступно, пока выполняется синхронизация данных "
+"для выставления счетов."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Просмотр истории платежей и счетов"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
