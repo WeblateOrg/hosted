@@ -15,7 +15,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-19 15:11+0000\n"
+"PO-Revision-Date: 2026-12-27 05:45+0000\n"
 "Last-Translator: Priit Jõerüüt <jrthwlate@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Estonian <https://hosted.weblate.org/projects/weblate/hosted/"
 "et/>\n"
@@ -52,6 +52,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"%(billing)s arve eest tehtud varasem makse on endiselt lahtine. Enne uue "
+"ostu tegemist palun võta ühendust meie kasutajatoega."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -97,22 +99,20 @@ msgstr "Loo arvelduskava"
 #: wlhosted/integrations/templates/hosted/create.html:17
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
-msgstr ""
+msgstr "Selle töökeskkonna makse käitlemine toimub Weblate'i veebisaidis."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Sinu rahakanne Weblate.org-is"
+msgstr "Halda tellimust veebisaidis weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
-msgstr ""
+msgstr "Kuni arveldusandmed on sünkroonimisel, pole arveldamine kasutatav."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Vaata arveldusajalugu ja arveid"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
