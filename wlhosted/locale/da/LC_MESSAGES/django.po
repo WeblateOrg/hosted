@@ -21,11 +21,10 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-19 02:07+0000\n"
-"Last-Translator: Automatic translation add-on <noreply-addon-"
-"autotranslate@weblate.org>\n"
-"Language-Team: Danish <https://hosted.weblate.org/projects/weblate/hosted/da/"
-">\n"
+"PO-Revision-Date: 2026-12-27 05:45+0000\n"
+"Last-Translator: Ulrik <ulrik@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Danish <https://hosted.weblate.org/projects/weblate/hosted/"
+"da/>\n"
 "Language: da\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -59,27 +58,30 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"En tidligere betaling for abonnement %(billing)s er endnu ikke afsluttet. "
+"Kontakt support, før du foretager et nyt køb."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
+"Vi kunne ikke bekræfte, hvem der skal faktureres. Prøv igen senere med dette "
+"abonnement."
 
 #: wlhosted/integrations/forms.py:174
 #: wlhosted/integrations/templates/hosted/create.html:25
-#, fuzzy
-#| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
-msgstr "Det er midlertidigt ikke muligt at betale."
+msgstr ""
+"Det er midlertidigt ikke muligt at foretage nye betalinger på Hosted Weblate."
 
 #: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
-msgstr ""
+msgstr "Du kan ikke købe denne betalingsplan."
 
 #: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
 #: wlhosted/integrations/views.py:497
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Du kan ikke betale for dette abonnement her på webstedet."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -105,21 +107,23 @@ msgstr "Opret betalingsplan"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Betalinger for kommercielle tjenester i dette arbejdsområde håndteres på "
+"Weblates websted."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Din betaling på weblate.org"
+msgstr "Administrér abonnementet på weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Det er midlertidigt ikke muligt at betale, mens faktureringsoplysningerne "
+"synkroniseres."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Se faktureringshistorik og fakturaer"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
@@ -254,6 +258,8 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Vi har modtaget din betaling og skal gennemgå den. Dit hostingabonnement er "
+"uændret."
 
 #: wlhosted/integrations/views.py:387
 msgid "Thank you for purchasing a hosting plan, it is now active."
@@ -274,15 +280,15 @@ msgstr "Betalingskort"
 
 #: wlhosted/payments/models.py:81
 msgid "PDF + XML"
-msgstr ""
+msgstr "PDF + XML"
 
 #: wlhosted/payments/models.py:82
 msgid "PDF only"
-msgstr ""
+msgstr "Kun PDF"
 
 #: wlhosted/payments/models.py:83
 msgid "XML only"
-msgstr ""
+msgstr "Kun XML"
 
 #: wlhosted/payments/models.py:92
 msgid "European VAT ID"
