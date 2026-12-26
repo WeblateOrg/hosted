@@ -15,10 +15,10 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-21 20:51+0000\n"
+"PO-Revision-Date: 2026-12-27 05:45+0000\n"
 "Last-Translator: Watchman89 <watchman89@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Dutch <https://hosted.weblate.org/projects/weblate/hosted/nl/"
-">\n"
+"Language-Team: Dutch <https://hosted.weblate.org/projects/weblate/hosted/nl/>"
+"\n"
 "Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -52,6 +52,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"Een eerdere betaling voor facturering %(billing)s staat nog open. Neem "
+"contact op met support voordat u een andere aankoop start."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -98,21 +100,23 @@ msgstr "Factureringsplan maken"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Commerciële betalingen voor deze werkruimte worden verwerkt op de Weblate "
+"website."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Uw betaling op weblate.org"
+msgstr "Beheer abonnement op weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Afrekenen is tijdelijk niet beschikbaar terwijl facturering wordt "
+"gesynchronizeerd."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Bekijk factureringsgeschiedenis en facturen"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
