@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-18 19:58-0600\n"
+"POT-Creation-Date: 2026-12-25 21:03-0600\n"
 "PO-Revision-Date: 2026-11-08 19:51+0000\n"
 "Last-Translator: Besnik Bleta <besnik_b@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Albanian <https://hosted.weblate.org/projects/weblate/hosted/"
@@ -22,40 +22,52 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2026.11.2.dev0\n"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:87
 msgid "E-mail"
 msgstr "Email"
 
-#: wlhosted/integrations/forms.py:83
+#: wlhosted/integrations/forms.py:89
 msgid "Full name"
 msgstr "Emër i plotë"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:98
 msgid "Billing"
 msgstr "Faturim"
 
-#: wlhosted/integrations/forms.py:93
+#: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
 msgstr "Zgjidhni plan faturimi të cilin doni të përditësoni"
 
-#: wlhosted/integrations/forms.py:94
+#: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
 msgstr "Krijoni plan të ri faturimi"
 
-#: wlhosted/integrations/forms.py:152
+#: wlhosted/integrations/forms.py:155
+#, python-format
+msgid ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 
-#: wlhosted/integrations/forms.py:159
-#: wlhosted/integrations/templates/hosted/create.html:15
+#: wlhosted/integrations/forms.py:174
+#: wlhosted/integrations/templates/hosted/create.html:25
 #, fuzzy
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "Pagesat janë hëpërhë jo aktive."
 
-#: wlhosted/integrations/forms.py:176
+#: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
+#: wlhosted/integrations/views.py:497
+msgid "This billing is unavailable for local checkout."
 msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
@@ -78,75 +90,95 @@ msgstr "Administrim shërbimesh komerciale Weblate"
 msgid "Create billing plan"
 msgstr "Krijoni plan faturimi"
 
-#: wlhosted/integrations/templates/hosted/create.html:21
+#: wlhosted/integrations/templates/hosted/create.html:17
+msgid ""
+"Commercial payments for this workspace are handled on the Weblate website."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:18
+#, fuzzy
+#| msgid "Your payment on weblate.org"
+msgid "Manage subscription on weblate.org"
+msgstr "Pagesa juaj në weblate.org"
+
+#: wlhosted/integrations/templates/hosted/create.html:20
+msgid ""
+"Checkout is temporarily unavailable while billing is being synchronized."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:22
+msgid "View billing history and invoices"
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
 msgstr "Plan i ri faturimi"
 
-#: wlhosted/integrations/templates/hosted/create.html:23
+#: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr ""
 "Ju lutemi, zgjidhni një plan strehimi që i bën madhësisë së projektit tuaj."
 
-#: wlhosted/integrations/templates/hosted/create.html:28
+#: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
 msgstr "Gjendje e tanishme faturimi"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
 msgstr "Shumë e bogël për projektin tuaj."
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
 msgstr "Shumë e vogël"
 
-#: wlhosted/integrations/templates/hosted/create.html:52
+#: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
 msgstr "Plani i përzgjedhur"
 
-#: wlhosted/integrations/templates/hosted/create.html:54
+#: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
 msgstr "Plani i tanishëm"
 
-#: wlhosted/integrations/templates/hosted/create.html:60
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
 msgstr "Kufi vargjesh të strehuar"
 
-#: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
 #: wlhosted/integrations/templates/hosted/create.html:95
+#: wlhosted/integrations/templates/hosted/create.html:105
 msgid "Unlimited"
 msgstr "E pakufizuar"
 
-#: wlhosted/integrations/templates/hosted/create.html:70
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
 msgstr "Kufi vargjesh burim"
 
-#: wlhosted/integrations/templates/hosted/create.html:80
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
 msgstr "Kufi gjuhësh"
 
-#: wlhosted/integrations/templates/hosted/create.html:90
+#: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
 msgstr "Kufi projektesh"
 
-#: wlhosted/integrations/templates/hosted/create.html:113
+#: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s euro / muaj"
 
-#: wlhosted/integrations/templates/hosted/create.html:115
-#: wlhosted/integrations/templates/hosted/create.html:126
+#: wlhosted/integrations/templates/hosted/create.html:125
+#: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s euro përfshi TVSH"
 
-#: wlhosted/integrations/templates/hosted/create.html:124
+#: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s euro / vit"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -156,11 +188,11 @@ msgstr ""
 "burimi është një njësi teksti e përcaktuar në një format përkthimi, mund të "
 "jetë një fjalë, një togfjalësh ose një paragraf."
 
-#: wlhosted/integrations/templates/hosted/create.html:140
+#: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
 msgstr "Krejt çmimet nuk përfshijnë TVSH."
 
-#: wlhosted/integrations/templates/hosted/create.html:141
+#: wlhosted/integrations/templates/hosted/create.html:151
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
@@ -168,7 +200,7 @@ msgstr ""
 "Përdoruesve të thjeshtë nga BE-ja dhe shoqërive çeke do t’u faturohet 21%% "
 "TVSH shtesë."
 
-#: wlhosted/integrations/templates/hosted/create.html:142
+#: wlhosted/integrations/templates/hosted/create.html:152
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr ""
@@ -191,21 +223,11 @@ msgstr "Kontrolloni gjendjen e faturimit tuaj"
 msgid "Your billing plan was paid"
 msgstr "Plani juaj i faturimit u pagua"
 
-#: wlhosted/integrations/views.py:344
+#: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
 msgstr "S’u gjetën përputhje me ndonjë pagesë."
 
-#: wlhosted/integrations/views.py:354
-msgid ""
-"Your payment was received and needs review. Your hosting plan has not "
-"changed."
-msgstr ""
-
-#: wlhosted/integrations/views.py:360
-msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr "Faleminderit për blerjen e një plani strehimi, tani është aktiv."
-
-#: wlhosted/integrations/views.py:368
+#: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -213,27 +235,33 @@ msgstr ""
 "Faleminderit për blerjen e një plani strehimi, pagesa për të është pezull "
 "dhe do të përpunohet në prapaskenë."
 
-#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
-msgid "This billing is unavailable for local checkout."
-msgstr ""
-
-#: wlhosted/integrations/views.py:391
+#: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
 msgstr "Pagesa u refuzua: {}"
 
-#: wlhosted/integrations/views.py:392
+#: wlhosted/integrations/views.py:361
 msgid "Unknown reason"
 msgstr "Arsye e panjohur"
 
-#: wlhosted/integrations/views.py:408
+#: wlhosted/integrations/views.py:381
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:387
+msgid "Thank you for purchasing a hosting plan, it is now active."
+msgstr "Faleminderit për blerjen e një plani strehimi, tani është aktiv."
+
+#: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
 msgstr "Pagesat janë hëpërhë jo aktive."
 
-#: wlhosted/payments/backends.py:160
+#: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
 msgstr "Transfertë bankare me IBAN"
 
-#: wlhosted/payments/backends.py:168
+#: wlhosted/payments/backends.py:189
 msgid "Payment card"
 msgstr "Kartë pagesash"
 
@@ -375,9 +403,6 @@ msgstr "{} s’është ID TVSH-je i vlefshëm."
 
 #~ msgid "Discards all changes in the Weblate repository each night."
 #~ msgstr "Bën hedhjen tej përnatë të krejt ndryshimeve te depoja Weblate."
-
-#~ msgid "Your payment on weblate.org"
-#~ msgstr "Pagesa juaj në weblate.org"
 
 #, python-format
 #~ msgid ""

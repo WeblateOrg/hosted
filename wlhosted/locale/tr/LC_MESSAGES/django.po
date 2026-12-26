@@ -19,7 +19,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-18 19:58-0600\n"
+"POT-Creation-Date: 2026-12-25 21:03-0600\n"
 "PO-Revision-Date: 2026-12-24 23:51+0000\n"
 "Last-Translator: Kaya Zeren <kayazeren@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/weblate/hosted/"
@@ -31,41 +31,53 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:87
 msgid "E-mail"
 msgstr "E-posta"
 
-#: wlhosted/integrations/forms.py:83
+#: wlhosted/integrations/forms.py:89
 msgid "Full name"
 msgstr "Ad soyad"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:98
 msgid "Billing"
 msgstr "Faturalama"
 
-#: wlhosted/integrations/forms.py:93
+#: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
 msgstr "Güncellemek istediğiniz ödeme tarifesini seçin"
 
-#: wlhosted/integrations/forms.py:94
+#: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
 msgstr "Yeni fatura tarifesi oluştur"
 
-#: wlhosted/integrations/forms.py:152
+#: wlhosted/integrations/forms.py:155
+#, python-format
+msgid ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Fatura müşterisi doğrulanamadı. Lütfen bu faturayı bir süre sonra yeniden "
 "deneyin."
 
-#: wlhosted/integrations/forms.py:159
-#: wlhosted/integrations/templates/hosted/create.html:15
+#: wlhosted/integrations/forms.py:174
+#: wlhosted/integrations/templates/hosted/create.html:25
 msgid "New Hosted payments are temporarily paused."
 msgstr "Yeni Hosted ödemeleri geçici olarak yapılamıyor."
 
-#: wlhosted/integrations/forms.py:176
+#: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
 msgstr "Bu fatura tarifesini satın alamazsınız."
+
+#: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
+#: wlhosted/integrations/views.py:497
+msgid "This billing is unavailable for local checkout."
+msgstr "Bu fatura yerel ödeme ile kullanılamaz."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -87,74 +99,94 @@ msgstr "Weblate ticari hizmetler yönetimi"
 msgid "Create billing plan"
 msgstr "Fatura tarifesi oluştur"
 
-#: wlhosted/integrations/templates/hosted/create.html:21
+#: wlhosted/integrations/templates/hosted/create.html:17
+msgid ""
+"Commercial payments for this workspace are handled on the Weblate website."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:18
+#, fuzzy
+#| msgid "Your payment on weblate.org"
+msgid "Manage subscription on weblate.org"
+msgstr "Weblate.org ödemeniz"
+
+#: wlhosted/integrations/templates/hosted/create.html:20
+msgid ""
+"Checkout is temporarily unavailable while billing is being synchronized."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:22
+msgid "View billing history and invoices"
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
 msgstr "Yeni fatura tarifesi"
 
-#: wlhosted/integrations/templates/hosted/create.html:23
+#: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "Projenizin büyüklüğüne uygun bir barındırma tarifesi seçin."
 
-#: wlhosted/integrations/templates/hosted/create.html:28
+#: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
 msgstr "Geçerli fatura durumu"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
 msgstr "Projeniz için çok küçük."
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
 msgstr "Çok küçük"
 
-#: wlhosted/integrations/templates/hosted/create.html:52
+#: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
 msgstr "Seçilmiş tarife"
 
-#: wlhosted/integrations/templates/hosted/create.html:54
+#: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
 msgstr "Geçerli tarife"
 
-#: wlhosted/integrations/templates/hosted/create.html:60
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
 msgstr "Barındırılan dizge sınırı"
 
-#: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
 #: wlhosted/integrations/templates/hosted/create.html:95
+#: wlhosted/integrations/templates/hosted/create.html:105
 msgid "Unlimited"
 msgstr "Sınırsız"
 
-#: wlhosted/integrations/templates/hosted/create.html:70
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
 msgstr "Kaynak dizge sınırı"
 
-#: wlhosted/integrations/templates/hosted/create.html:80
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
 msgstr "Dil sınırı"
 
-#: wlhosted/integrations/templates/hosted/create.html:90
+#: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
 msgstr "Proje sınırı"
 
-#: wlhosted/integrations/templates/hosted/create.html:113
+#: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s EUR / ay"
 
-#: wlhosted/integrations/templates/hosted/create.html:115
-#: wlhosted/integrations/templates/hosted/create.html:126
+#: wlhosted/integrations/templates/hosted/create.html:125
+#: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "KDV dahil %(price)s EUR"
 
-#: wlhosted/integrations/templates/hosted/create.html:124
+#: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s EUR / yıl"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -164,18 +196,18 @@ msgstr ""
 "dizge, çeviri biçiminde tanımlanan bir metin birimidir, bir sözcük, cümle ya "
 "da paragraf olabilir."
 
-#: wlhosted/integrations/templates/hosted/create.html:140
+#: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
 msgstr "Listelenen fiyatlara KDV dahil değildir."
 
-#: wlhosted/integrations/templates/hosted/create.html:141
+#: wlhosted/integrations/templates/hosted/create.html:151
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr ""
 "AB son kullanıcıları ile Çekya kuruluşlarından %%21 oranında ek KDV alınır."
 
-#: wlhosted/integrations/templates/hosted/create.html:142
+#: wlhosted/integrations/templates/hosted/create.html:152
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "Ters ücret, AB içindeki kuruluşlara kesilen faturalar için geçerlidir."
@@ -196,25 +228,11 @@ msgstr "Faturalama durumunuzu denetleyin"
 msgid "Your billing plan was paid"
 msgstr "Fatura tarifeniz ödendi"
 
-#: wlhosted/integrations/views.py:344
+#: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
 msgstr "Eşleşen bir ödeme bulunamadı."
 
-#: wlhosted/integrations/views.py:354
-msgid ""
-"Your payment was received and needs review. Your hosting plan has not "
-"changed."
-msgstr ""
-"Ödemeniz alındı ve gözden geçirilmesi gerekiyor. Barındırma tarifeniz "
-"değişmedi."
-
-#: wlhosted/integrations/views.py:360
-msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr ""
-"Bir barındırma tarifesi satın aldığınız için teşekkür ederiz. Tarifeniz "
-"etkinleştirildi."
-
-#: wlhosted/integrations/views.py:368
+#: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -222,27 +240,37 @@ msgstr ""
 "Bir barındırma tarifesi satın aldığınız için teşekkür ederiz. Ödeme "
 "işleminizin tamamlanması bekleniyor ve arka planda işlenecek."
 
-#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
-msgid "This billing is unavailable for local checkout."
-msgstr "Bu fatura yerel ödeme ile kullanılamaz."
-
-#: wlhosted/integrations/views.py:391
+#: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
 msgstr "Ödeme reddedildi: {}"
 
-#: wlhosted/integrations/views.py:392
+#: wlhosted/integrations/views.py:361
 msgid "Unknown reason"
 msgstr "Nedeni bilinmiyor"
 
-#: wlhosted/integrations/views.py:408
+#: wlhosted/integrations/views.py:381
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+"Ödemeniz alındı ve gözden geçirilmesi gerekiyor. Barındırma tarifeniz "
+"değişmedi."
+
+#: wlhosted/integrations/views.py:387
+msgid "Thank you for purchasing a hosting plan, it is now active."
+msgstr ""
+"Bir barındırma tarifesi satın aldığınız için teşekkür ederiz. Tarifeniz "
+"etkinleştirildi."
+
+#: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
 msgstr "Ödemeler geçici olarak yapılamıyor."
 
-#: wlhosted/payments/backends.py:160
+#: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
 msgstr "IBAN banka havalesi"
 
-#: wlhosted/payments/backends.py:168
+#: wlhosted/payments/backends.py:189
 msgid "Payment card"
 msgstr "Ödeme kartı"
 
@@ -381,9 +409,6 @@ msgstr "{} geçerli bir KDV kimliği değil."
 
 #~ msgid "Discards all changes in the Weblate repository each night."
 #~ msgstr "Her gece Weblate deposundaki tüm değişiklikleri yok sayar."
-
-#~ msgid "Your payment on weblate.org"
-#~ msgstr "Weblate.org ödemeniz"
 
 #, python-format
 #~ msgid ""
