@@ -23,6 +23,7 @@ from wlhosted.integrations.billing_evidence import (
     failed_references,
 )
 from wlhosted.integrations.models import (
+    BillingEntitlementState,
     BillingSyncState,
     CheckoutReservation,
     get_billing_owners,
@@ -68,6 +69,44 @@ def capture(billing_id: int, *, deleted: bool = False) -> BillingSyncState | Non
                 raise RetrySnapshot("Concurrent Hosted snapshot capture") from exc
 
 
+def recurring_activity(
+    billing: Billing, applied: BillingEntitlementState, now: datetime
+) -> dict:
+    """Measure the core inactivity signals independently of local payment mode."""
+    days = settings.BILLING_INACTIVE_RECURRING_DAYS
+    findings = {}
+    if days > 0 and billing.count_projects:
+        cutoff = now - timedelta(days=days)
+        for key, stamp in (
+            ("latest_commit", billing.get_latest_upstream_commit()),
+            ("oldest_pending_change", billing.get_oldest_pending_weblate_change()),
+            (
+                "repository_changes",
+                billing.get_oldest_active_alert("RepositoryChanges"),
+            ),
+            ("push_failure", billing.get_oldest_active_alert("PushFailure")),
+        ):
+            if stamp is not None and stamp <= cutoff:
+                findings[key] = stamp.isoformat()
+    return {
+        "version": 1,
+        "service": applied.service_id,
+        "subscription": applied.subscription_id,
+        "revision": applied.revision,
+        "has_projects": bool(billing.count_projects),
+        "has_project_admin": any(
+            project.all_admins for project in billing.ordered_projects
+        ),
+        "inactive_days": days,
+        "notice_days": settings.BILLING_INACTIVE_RECURRING_NOTICE_DAYS,
+        "findings": findings,
+        "pending_disable": bool(
+            billing.inactive_recurring_disable
+            or billing.inactive_recurring_notification
+        ),
+    }
+
+
 def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState | None:
     outermost = not connection.in_atomic_block
     with transaction.atomic():
@@ -88,6 +127,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
             )
             if state and not state.deleted:
                 state.snapshot_at = next_timestamp(state)
+                state.payload.pop("recurring_activity", None)
                 state.payload.update(
                     state="terminated",
                     deleted=True,
@@ -146,6 +186,24 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
         lock = CheckoutReservation.objects.filter(pk=billing_id).first()
         if lock:
             state.payload["website_checkout_service"] = lock.service_id
+        if (
+            not deleted
+            and lock
+            and settings.PAYMENT_RECURRING_ACTIVITY_ENABLED
+            and billing.payment_mode == Billing.PaymentMode.EXTERNAL
+            and not state.association_conflict
+            and lock.customer_id == state.customer_id
+            and lock.workspace_id == billing.workspace_id
+            and not lock.release_id
+            and (
+                applied := BillingEntitlementState.objects.filter(
+                    pk=billing_id, service_id=lock.service_id
+                ).first()
+            )
+        ):
+            state.payload["recurring_activity"] = recurring_activity(
+                billing, applied, now
+            )
         state.deleted = deleted
         state.snapshot_at = now
         state.save()

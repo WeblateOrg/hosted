@@ -92,9 +92,17 @@ def allows_local(billing: Billing) -> bool:
 
 def checkout_url(billing: Billing, user: User) -> str | None:
     if (
-        not settings.PAYMENT_WEBSITE_CHECKOUT_ENABLED
-        or not settings.PAYMENT_SNAPSHOT_ENABLED
-        or not settings.PAYMENT_ENTITLEMENT_ENABLED
+        not (
+            (
+                settings.PAYMENT_WEBSITE_CHECKOUT_ENABLED
+                and settings.PAYMENT_SNAPSHOT_ENABLED
+                and settings.PAYMENT_ENTITLEMENT_ENABLED
+            )
+            or (
+                settings.PAYMENT_RECURRING_ACTIVITY_ENABLED
+                and authority(billing) == Authority.EXTERNAL
+            )
+        )
         or authority(billing) not in {Authority.RESERVED, Authority.EXTERNAL}
         or not get_billing_owners(billing).filter(pk=user.pk).exists()
     ):

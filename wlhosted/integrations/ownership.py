@@ -18,9 +18,14 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
     from uuid import UUID
 
-WEBSITE_MARKERS = Q(extra__has_key="hosted_checkout") | Q(
-    extra__has_key="hosted_billing"
-)
+WEBSITE_KEYS = {
+    "hosted_checkout",
+    "hosted_billing",
+    "hosted_automatic",
+    "hosted_generation",
+    "hosted_consent",
+}
+WEBSITE_MARKERS = Q(extra__has_any_keys=sorted(WEBSITE_KEYS))
 
 
 class Owner(StrEnum):
@@ -29,18 +34,44 @@ class Owner(StrEnum):
     CONFLICT = "conflict"
 
 
+def website_instruction(payment: Payment) -> bool:
+    extra = payment.extra
+    if not payment.repeat_id:
+        return "hosted_automatic" not in extra and (
+            not payment.recurring
+            or (
+                payment.recurring in {"m", "y"}
+                and extra.get("hosted_consent") == payment.recurring
+            )
+        )
+    return (
+        extra.get("hosted_automatic") is True
+        and not payment.recurring
+        and "hosted_consent" not in extra
+        and all(
+            type(extra.get(k)) is int and extra[k] > 0
+            for k in ("hosted_generation", "subscription")
+        )
+        and payment.backend == "thepay2-card"
+        and payment.repeat is not None
+        and payment.repeat.customer_id == payment.customer_id
+        and payment.repeat.backend == payment.backend
+        and not payment.repeat.repeat_id
+        and payment.repeat.state == Payment.PROCESSED
+    )
+
+
 def ownership(payment: Payment) -> Owner:
     extra = payment.extra
     if isinstance(extra, dict):
-        if not {"hosted_checkout", "hosted_billing"}.intersection(extra):
+        if not WEBSITE_KEYS.intersection(extra):
             return Owner.HOSTED
         if (
             extra.get("hosted_checkout") is True
             and not {"billing", "hosted_renewal", "hosted_purchaser"}.intersection(
                 extra
             )
-            and not payment.repeat_id
-            and not payment.recurring
+            and website_instruction(payment)
             and all(
                 type(extra.get(key)) is int and extra[key] > 0
                 for key in ("service", "hosted_billing")
