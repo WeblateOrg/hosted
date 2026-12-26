@@ -18,7 +18,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-18 19:58-0600\n"
+"POT-Creation-Date: 2026-12-25 21:03-0600\n"
 "PO-Revision-Date: 2026-12-20 19:51+0000\n"
 "Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
@@ -30,39 +30,51 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:87
 msgid "E-mail"
 msgstr "電子郵件"
 
-#: wlhosted/integrations/forms.py:83
+#: wlhosted/integrations/forms.py:89
 msgid "Full name"
 msgstr "全名"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:98
 msgid "Billing"
 msgstr "帳務"
 
-#: wlhosted/integrations/forms.py:93
+#: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
 msgstr "選擇您想要更新的付費方案"
 
-#: wlhosted/integrations/forms.py:94
+#: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
 msgstr "建立新的付費方案"
 
-#: wlhosted/integrations/forms.py:152
+#: wlhosted/integrations/forms.py:155
+#, python-format
+msgid ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr "無法確認這筆帳務所對應的客戶。請稍後再試著處理這筆帳務。"
 
-#: wlhosted/integrations/forms.py:159
-#: wlhosted/integrations/templates/hosted/create.html:15
+#: wlhosted/integrations/forms.py:174
+#: wlhosted/integrations/templates/hosted/create.html:25
 msgid "New Hosted payments are temporarily paused."
 msgstr "Hosted Weblate 暫停受理新的付款。"
 
-#: wlhosted/integrations/forms.py:176
+#: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
 msgstr "您無法購買這個付費方案。"
+
+#: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
+#: wlhosted/integrations/views.py:497
+msgid "This billing is unavailable for local checkout."
+msgstr "這筆帳務無法在站內結帳。"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -84,74 +96,94 @@ msgstr "Weblate 商業服務管理"
 msgid "Create billing plan"
 msgstr "建立付費方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:21
+#: wlhosted/integrations/templates/hosted/create.html:17
+msgid ""
+"Commercial payments for this workspace are handled on the Weblate website."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:18
+#, fuzzy
+#| msgid "Your payment on weblate.org"
+msgid "Manage subscription on weblate.org"
+msgstr "您於 weblate.org 的付款"
+
+#: wlhosted/integrations/templates/hosted/create.html:20
+msgid ""
+"Checkout is temporarily unavailable while billing is being synchronized."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:22
+msgid "View billing history and invoices"
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
 msgstr "新的付費方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:23
+#: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "請選擇適合您專案規模的託管方案。"
 
-#: wlhosted/integrations/templates/hosted/create.html:28
+#: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
 msgstr "目前的付費狀態"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
 msgstr "對您的專案而言太小。"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
 msgstr "太小"
 
-#: wlhosted/integrations/templates/hosted/create.html:52
+#: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
 msgstr "所選方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:54
+#: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
 msgstr "目前方案"
 
-#: wlhosted/integrations/templates/hosted/create.html:60
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
 msgstr "託管字串數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
 #: wlhosted/integrations/templates/hosted/create.html:95
+#: wlhosted/integrations/templates/hosted/create.html:105
 msgid "Unlimited"
 msgstr "無限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:70
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
 msgstr "來源字串數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:80
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
 msgstr "語言數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:90
+#: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
 msgstr "專案數限制"
 
-#: wlhosted/integrations/templates/hosted/create.html:113
+#: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s 歐元 / 月"
 
-#: wlhosted/integrations/templates/hosted/create.html:115
-#: wlhosted/integrations/templates/hosted/create.html:126
+#: wlhosted/integrations/templates/hosted/create.html:125
+#: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s 歐元含營業稅"
 
-#: wlhosted/integrations/templates/hosted/create.html:124
+#: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s 歐元 / 年"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -160,17 +192,17 @@ msgstr ""
 "價格根據來源字串數以及目標語言數計算。來源字串是指定義在翻譯格式中的文字單"
 "位，可以是一個單字、一個句子，或是一個段落。"
 
-#: wlhosted/integrations/templates/hosted/create.html:140
+#: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
 msgstr "所有列出的價格均未含 VAT。"
 
-#: wlhosted/integrations/templates/hosted/create.html:141
+#: wlhosted/integrations/templates/hosted/create.html:151
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr "歐盟終端使用者及捷克公司須另付 21%% VAT。"
 
-#: wlhosted/integrations/templates/hosted/create.html:142
+#: wlhosted/integrations/templates/hosted/create.html:152
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "對歐盟境內企業開立的發票適用逆向課稅。"
@@ -191,47 +223,43 @@ msgstr "檢查您的帳單狀態"
 msgid "Your billing plan was paid"
 msgstr "您的帳單方案已經付款"
 
-#: wlhosted/integrations/views.py:344
+#: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
 msgstr "找不到符合的支付。"
 
-#: wlhosted/integrations/views.py:354
-msgid ""
-"Your payment was received and needs review. Your hosting plan has not "
-"changed."
-msgstr "已收到您的付款，這筆款項須經檢閱。您的託管方案目前維持原狀。"
-
-#: wlhosted/integrations/views.py:360
-msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr "感謝您購買託管方案，現在已啟用。"
-
-#: wlhosted/integrations/views.py:368
+#: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr "感謝您購買託管方案，正在等待支付作業，過程將於背景處理。"
 
-#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
-msgid "This billing is unavailable for local checkout."
-msgstr "這筆帳務無法在站內結帳。"
-
-#: wlhosted/integrations/views.py:391
+#: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
 msgstr "付款遭拒：{}"
 
-#: wlhosted/integrations/views.py:392
+#: wlhosted/integrations/views.py:361
 msgid "Unknown reason"
 msgstr "不明原因"
 
-#: wlhosted/integrations/views.py:408
+#: wlhosted/integrations/views.py:381
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr "已收到您的付款，這筆款項須經檢閱。您的託管方案目前維持原狀。"
+
+#: wlhosted/integrations/views.py:387
+msgid "Thank you for purchasing a hosting plan, it is now active."
+msgstr "感謝您購買託管方案，現在已啟用。"
+
+#: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
 msgstr "支付暫時無法使用。"
 
-#: wlhosted/payments/backends.py:160
+#: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
 msgstr "IBAN 銀行電匯"
 
-#: wlhosted/payments/backends.py:168
+#: wlhosted/payments/backends.py:189
 msgid "Payment card"
 msgstr "付款卡片"
 
@@ -366,9 +394,6 @@ msgstr "{} 不是有效的 VAT ID。"
 
 #~ msgid "Discards all changes in the Weblate repository each night."
 #~ msgstr "每天晚上都丟棄在 Weblate 儲存庫中所有的變動。"
-
-#~ msgid "Your payment on weblate.org"
-#~ msgstr "您於 weblate.org 的付款"
 
 #, python-format
 #~ msgid ""

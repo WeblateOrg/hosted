@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-18 19:58-0600\n"
+"POT-Creation-Date: 2026-12-25 21:03-0600\n"
 "PO-Revision-Date: 2026-06-01 05:01+0000\n"
 "Last-Translator: Yaron Shahrabani <sh.yaron@gmail.com>\n"
 "Language-Team: Hebrew <https://hosted.weblate.org/projects/weblate/hosted/he/"
@@ -23,40 +23,52 @@ msgstr ""
 "n % 10 == 0) ? 2 : 3));\n"
 "X-Generator: Weblate 2026.6.dev0\n"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:87
 msgid "E-mail"
 msgstr "דוא״ל"
 
-#: wlhosted/integrations/forms.py:83
+#: wlhosted/integrations/forms.py:89
 msgid "Full name"
 msgstr "שם מלא"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:98
 msgid "Billing"
 msgstr "חיוב"
 
-#: wlhosted/integrations/forms.py:93
+#: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
 msgstr "נא לבחור את תכנית החיוב שברצונך לעדכן"
 
-#: wlhosted/integrations/forms.py:94
+#: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
 msgstr "יצירת תכנית חיוב חדשה"
 
-#: wlhosted/integrations/forms.py:152
+#: wlhosted/integrations/forms.py:155
+#, python-format
+msgid ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 
-#: wlhosted/integrations/forms.py:159
-#: wlhosted/integrations/templates/hosted/create.html:15
+#: wlhosted/integrations/forms.py:174
+#: wlhosted/integrations/templates/hosted/create.html:25
 #, fuzzy
 #| msgid "Payments are temporarily inactive."
 msgid "New Hosted payments are temporarily paused."
 msgstr "התשלומים אינם פעילים באופן זמני."
 
-#: wlhosted/integrations/forms.py:176
+#: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
+#: wlhosted/integrations/views.py:497
+msgid "This billing is unavailable for local checkout."
 msgstr ""
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
@@ -79,74 +91,94 @@ msgstr "ניהול השירותים המסחריים של Weblate"
 msgid "Create billing plan"
 msgstr "יצירת תכנית חיוב"
 
-#: wlhosted/integrations/templates/hosted/create.html:21
+#: wlhosted/integrations/templates/hosted/create.html:17
+msgid ""
+"Commercial payments for this workspace are handled on the Weblate website."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:18
+#, fuzzy
+#| msgid "Your payment on weblate.org"
+msgid "Manage subscription on weblate.org"
+msgstr "התשלום שלך באתר weblate.org"
+
+#: wlhosted/integrations/templates/hosted/create.html:20
+msgid ""
+"Checkout is temporarily unavailable while billing is being synchronized."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:22
+msgid "View billing history and invoices"
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
 msgstr "תכנית חיוב חדשה"
 
-#: wlhosted/integrations/templates/hosted/create.html:23
+#: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "נא לבחור תכנית אירוח שתואמת לגודל המיזם שלך."
 
-#: wlhosted/integrations/templates/hosted/create.html:28
+#: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
 msgstr "מצב החיוב הנוכחי"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
 msgstr "קטן מדי עבור המיזם שלך."
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
 msgstr "קטן מדי"
 
-#: wlhosted/integrations/templates/hosted/create.html:52
+#: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
 msgstr "בחירת תכנית"
 
-#: wlhosted/integrations/templates/hosted/create.html:54
+#: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
 msgstr "תכנית נוכחית"
 
-#: wlhosted/integrations/templates/hosted/create.html:60
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
 msgstr "מגבלת מחרוזות מתארחות"
 
-#: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
 #: wlhosted/integrations/templates/hosted/create.html:95
+#: wlhosted/integrations/templates/hosted/create.html:105
 msgid "Unlimited"
 msgstr "ללא הגבלה"
 
-#: wlhosted/integrations/templates/hosted/create.html:70
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
 msgstr "מגבלת מחרוזות מקור"
 
-#: wlhosted/integrations/templates/hosted/create.html:80
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
 msgstr "מגבלת שפות"
 
-#: wlhosted/integrations/templates/hosted/create.html:90
+#: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
 msgstr "מגבלת מיזמים"
 
-#: wlhosted/integrations/templates/hosted/create.html:113
+#: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s אירו לחודש"
 
-#: wlhosted/integrations/templates/hosted/create.html:115
-#: wlhosted/integrations/templates/hosted/create.html:126
+#: wlhosted/integrations/templates/hosted/create.html:125
+#: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s אירו כולל מע״מ"
 
-#: wlhosted/integrations/templates/hosted/create.html:124
+#: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s אירו לשנה"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -155,17 +187,17 @@ msgstr ""
 "התמחור מתבסס על מספר מחרוזות המקור ושפות היעד. מחרוזת מקור היא מקטע טקסט "
 "שמוגדר בתבנית תרגום, זה יכול להיות מילה, משפט או פסקה."
 
-#: wlhosted/integrations/templates/hosted/create.html:140
+#: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
 msgstr "כל המחירים המופיעים כוללים מע״מ."
 
-#: wlhosted/integrations/templates/hosted/create.html:141
+#: wlhosted/integrations/templates/hosted/create.html:151
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
 msgstr "משתמשי קצה אירופים לצד חברות צ׳כיות יחויבו בתוספת של 21%% מע״מ."
 
-#: wlhosted/integrations/templates/hosted/create.html:142
+#: wlhosted/integrations/templates/hosted/create.html:152
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "החיוב ההפוך חל על חשבוניות שהונפקו לטובת עסקים באיחוד האירופי."
@@ -186,48 +218,44 @@ msgstr "נא לבדוק את מצב החיוב שלך"
 msgid "Your billing plan was paid"
 msgstr "תכנית החיוב שלך שולמה"
 
-#: wlhosted/integrations/views.py:344
+#: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
 msgstr "לא נמצא תשלום תואם."
 
-#: wlhosted/integrations/views.py:354
-msgid ""
-"Your payment was received and needs review. Your hosting plan has not "
-"changed."
-msgstr ""
-
-#: wlhosted/integrations/views.py:360
-msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr "תודה לך על שרכשת תכנית אירוח, היא פעילה כעת."
-
-#: wlhosted/integrations/views.py:368
+#: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr ""
 "תודה לך על רכישת תכנית אירוח, התשלום על התכנית ממתין כרגע והוא יעובד ברקע."
 
-#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
-msgid "This billing is unavailable for local checkout."
-msgstr ""
-
-#: wlhosted/integrations/views.py:391
+#: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
 msgstr "התשלום נדחה: {}"
 
-#: wlhosted/integrations/views.py:392
+#: wlhosted/integrations/views.py:361
 msgid "Unknown reason"
 msgstr "סיבה בלתי ידועה"
 
-#: wlhosted/integrations/views.py:408
+#: wlhosted/integrations/views.py:381
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+
+#: wlhosted/integrations/views.py:387
+msgid "Thank you for purchasing a hosting plan, it is now active."
+msgstr "תודה לך על שרכשת תכנית אירוח, היא פעילה כעת."
+
+#: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
 msgstr "התשלומים אינם פעילים באופן זמני."
 
-#: wlhosted/payments/backends.py:160
+#: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
 msgstr "העברה בנקאית עם זה״ב"
 
-#: wlhosted/payments/backends.py:168
+#: wlhosted/payments/backends.py:189
 msgid "Payment card"
 msgstr "כרטיס תשלום"
 
@@ -364,9 +392,6 @@ msgstr "{} אינו מזהה מע״מ תקני."
 
 #~ msgid "Discards all changes in the Weblate repository each night."
 #~ msgstr "משליך את כל השינויים במאגר של Weblate כל לילה."
-
-#~ msgid "Your payment on weblate.org"
-#~ msgstr "התשלום שלך באתר weblate.org"
 
 #, python-format
 #~ msgid ""

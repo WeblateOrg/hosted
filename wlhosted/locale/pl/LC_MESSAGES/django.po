@@ -16,11 +16,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
-"POT-Creation-Date: 2026-12-18 19:58-0600\n"
+"POT-Creation-Date: 2026-12-25 21:03-0600\n"
 "PO-Revision-Date: 2026-12-19 15:11+0000\n"
 "Last-Translator: Matthaiks <kityn@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Polish <https://hosted.weblate.org/projects/weblate/hosted/"
-"pl/>\n"
+"Language-Team: Polish <https://hosted.weblate.org/projects/weblate/hosted/pl/"
+">\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -29,41 +29,54 @@ msgstr ""
 "|| n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 2027.1.0.dev0\n"
 
-#: wlhosted/integrations/forms.py:81
+#: wlhosted/integrations/forms.py:87
 msgid "E-mail"
 msgstr "E-mail"
 
-#: wlhosted/integrations/forms.py:83
+#: wlhosted/integrations/forms.py:89
 msgid "Full name"
 msgstr "Imię i nazwisko"
 
-#: wlhosted/integrations/forms.py:92
+#: wlhosted/integrations/forms.py:98
 msgid "Billing"
 msgstr "Rozliczenia"
 
-#: wlhosted/integrations/forms.py:93
+#: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
 msgstr "Wybierz abonament, który chcesz zaktualizować"
 
-#: wlhosted/integrations/forms.py:94
+#: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
 msgstr "Utwórz nowy abonament"
 
-#: wlhosted/integrations/forms.py:152
+#: wlhosted/integrations/forms.py:155
+#, python-format
+msgid ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
+msgstr ""
+
+#: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
 "Nie udało się zweryfikować klienta rozliczeniowego. Spróbuj ponownie dokonać "
 "rozliczenia później."
 
-#: wlhosted/integrations/forms.py:159
-#: wlhosted/integrations/templates/hosted/create.html:15
+#: wlhosted/integrations/forms.py:174
+#: wlhosted/integrations/templates/hosted/create.html:25
 msgid "New Hosted payments are temporarily paused."
 msgstr "Nowe płatności hostowane zostały tymczasowo wstrzymane."
 
-#: wlhosted/integrations/forms.py:176
+#: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
 msgstr "Nie możesz kupić tego planu rozliczeniowego."
+
+#: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
+#: wlhosted/integrations/views.py:497
+msgid "This billing is unavailable for local checkout."
+msgstr ""
+"Ten plan rozliczeniowy jest niedostępny w przypadku płatności lokalnej."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -85,74 +98,94 @@ msgstr "Zarządzanie usługami komercyjnymi Weblate"
 msgid "Create billing plan"
 msgstr "Utwórz abonament"
 
-#: wlhosted/integrations/templates/hosted/create.html:21
+#: wlhosted/integrations/templates/hosted/create.html:17
+msgid ""
+"Commercial payments for this workspace are handled on the Weblate website."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:18
+#, fuzzy
+#| msgid "Your payment on weblate.org"
+msgid "Manage subscription on weblate.org"
+msgstr "Twoja płatność na weblate.org"
+
+#: wlhosted/integrations/templates/hosted/create.html:20
+msgid ""
+"Checkout is temporarily unavailable while billing is being synchronized."
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:22
+msgid "View billing history and invoices"
+msgstr ""
+
+#: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
 msgstr "Nowy plan rozliczeniowy"
 
-#: wlhosted/integrations/templates/hosted/create.html:23
+#: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
 msgstr "Wybierz plan hostingowy, który pasuje do wielkości Twojego projektu."
 
-#: wlhosted/integrations/templates/hosted/create.html:28
+#: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
 msgstr "Aktualny status rozliczeniowy"
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
 msgstr "Zbyt mały dla twojego projektu."
 
-#: wlhosted/integrations/templates/hosted/create.html:50
+#: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
 msgstr "Za mały"
 
-#: wlhosted/integrations/templates/hosted/create.html:52
+#: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
 msgstr "Wybrany plan"
 
-#: wlhosted/integrations/templates/hosted/create.html:54
+#: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
 msgstr "Obecny plan"
 
-#: wlhosted/integrations/templates/hosted/create.html:60
+#: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
 msgstr "Limit hostowanych ciągów"
 
-#: wlhosted/integrations/templates/hosted/create.html:65
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
 #: wlhosted/integrations/templates/hosted/create.html:95
+#: wlhosted/integrations/templates/hosted/create.html:105
 msgid "Unlimited"
 msgstr "Nieograniczone"
 
-#: wlhosted/integrations/templates/hosted/create.html:70
+#: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
 msgstr "Limit ciągów źródłowych"
 
-#: wlhosted/integrations/templates/hosted/create.html:80
+#: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
 msgstr "Limit języków"
 
-#: wlhosted/integrations/templates/hosted/create.html:90
+#: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
 msgstr "Limit projektów"
 
-#: wlhosted/integrations/templates/hosted/create.html:113
+#: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
 msgstr "%(price)s euro / miesiąc"
 
-#: wlhosted/integrations/templates/hosted/create.html:115
-#: wlhosted/integrations/templates/hosted/create.html:126
+#: wlhosted/integrations/templates/hosted/create.html:125
+#: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
 msgstr "%(price)s EUR z podatkiem VAT"
 
-#: wlhosted/integrations/templates/hosted/create.html:124
+#: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
 msgstr "%(price)s euro / rok"
 
-#: wlhosted/integrations/templates/hosted/create.html:137
+#: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
 "Pricing is based on the number of source strings and target languages. The "
 "source string is a text unit defined in a translation format, it can be a "
@@ -162,11 +195,11 @@ msgstr ""
 "źródłowy to jednostka tekstowa zdefiniowana w formacie tłumaczenia, może to "
 "być słowo, zdanie lub akapit."
 
-#: wlhosted/integrations/templates/hosted/create.html:140
+#: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
 msgstr "Wszystkie podane ceny nie zawierają podatku VAT."
 
-#: wlhosted/integrations/templates/hosted/create.html:141
+#: wlhosted/integrations/templates/hosted/create.html:151
 #, python-format
 msgid ""
 "EU end users and Czech companies will be charged with additional 21%% VAT."
@@ -174,7 +207,7 @@ msgstr ""
 "Użytkownicy końcowi z UE i czeskie przedsiębiorstwa zostaną obciążone "
 "dodatkowym podatkiem VAT w wysokości 21%%."
 
-#: wlhosted/integrations/templates/hosted/create.html:142
+#: wlhosted/integrations/templates/hosted/create.html:152
 msgid ""
 "The reverse charge applies to invoices issued to businesses within the EU."
 msgstr "Opłata zwrotna dotyczy faktur wystawionych przedsiębiorstwom w UE."
@@ -195,23 +228,11 @@ msgstr "Sprawdź swój status płatności"
 msgid "Your billing plan was paid"
 msgstr "Twój plan rozliczeniowy został zapłacony"
 
-#: wlhosted/integrations/views.py:344
+#: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
 msgstr "Nie znaleziono pasującej płatności."
 
-#: wlhosted/integrations/views.py:354
-msgid ""
-"Your payment was received and needs review. Your hosting plan has not "
-"changed."
-msgstr ""
-"Twoja płatność została otrzymana i wymaga weryfikacji. Twój plan hostingowy "
-"nie uległ zmianie."
-
-#: wlhosted/integrations/views.py:360
-msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr "Dziękujemy za wykupienie planu hostingowego, jest on teraz aktywny."
-
-#: wlhosted/integrations/views.py:368
+#: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
@@ -219,27 +240,35 @@ msgstr ""
 "Dziękujemy za wykupienie planu hostingowego, płatność za niego oczekuje i "
 "będzie przetwarzana w tle."
 
-#: wlhosted/integrations/views.py:382 wlhosted/integrations/views.py:461
-msgid "This billing is unavailable for local checkout."
-msgstr "Ten plan rozliczeniowy jest niedostępny w przypadku płatności lokalnej."
-
-#: wlhosted/integrations/views.py:391
+#: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
 msgstr "Płatność została odrzucona: {}"
 
-#: wlhosted/integrations/views.py:392
+#: wlhosted/integrations/views.py:361
 msgid "Unknown reason"
 msgstr "Nieznany powód"
 
-#: wlhosted/integrations/views.py:408
+#: wlhosted/integrations/views.py:381
+msgid ""
+"Your payment was received and needs review. Your hosting plan has not "
+"changed."
+msgstr ""
+"Twoja płatność została otrzymana i wymaga weryfikacji. Twój plan hostingowy "
+"nie uległ zmianie."
+
+#: wlhosted/integrations/views.py:387
+msgid "Thank you for purchasing a hosting plan, it is now active."
+msgstr "Dziękujemy za wykupienie planu hostingowego, jest on teraz aktywny."
+
+#: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
 msgstr "Płatności są tymczasowo nieaktywne."
 
-#: wlhosted/payments/backends.py:160
+#: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
 msgstr "Przelew bankowy IBAN"
 
-#: wlhosted/payments/backends.py:168
+#: wlhosted/payments/backends.py:189
 msgid "Payment card"
 msgstr "Karta płatnicza"
 
@@ -380,9 +409,6 @@ msgstr "{} nie jest prawidłowym identyfikatorem VAT."
 
 #~ msgid "Discards all changes in the Weblate repository each night."
 #~ msgstr "Każdej nocy odrzuca wszystkie zmiany w repozytorium Weblate."
-
-#~ msgid "Your payment on weblate.org"
-#~ msgstr "Twoja płatność na weblate.org"
 
 #, python-format
 #~ msgid ""
