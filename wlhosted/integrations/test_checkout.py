@@ -26,7 +26,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from weblate.billing import models as core
-from weblate.billing.models import Billing, Invoice, Plan
+from weblate.billing.models import Billing, BillingEvent, Invoice, Plan
 from weblate.billing.views import merge_billings
 from weblate.trans.models import Project
 from weblate.workspaces.models import Workspace
@@ -44,6 +44,7 @@ from wlhosted.integrations.cutover import inventory, recover
 from wlhosted.integrations.entitlements import EntitlementError, apply_entitlement
 from wlhosted.integrations.forms import BillingForm
 from wlhosted.integrations.models import (
+    BillingEntitlementState,
     BillingSyncState,
     CheckoutAudit,
     CheckoutReservation,
@@ -66,7 +67,11 @@ from wlhosted.integrations.snapshots import (
     post_snapshot,
 )
 from wlhosted.integrations.subscriptions import subscription_export
-from wlhosted.integrations.tasks import pending_payments, recurring_payments
+from wlhosted.integrations.tasks import (
+    pending_payments,
+    recurring_payments,
+    refresh_recurring_activity,
+)
 from wlhosted.integrations.test_entitlements import snapshot
 from wlhosted.integrations.tests import (
     TEST_PAYMENT_SECRET,
@@ -501,6 +506,111 @@ class CheckoutTest(CheckoutFixture, TestCase):
         self.assertTrue(self.bill.paid)
 
     @override_settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True)
+    def test_activity_conflict(self):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        state = capture_existing(self.bill.pk)
+        self.assertIn("recurring_activity", state.payload)
+        self.post.side_effect = [
+            (
+                409,
+                {
+                    "error": "payment_customer_conflict",
+                    "billing": self.bill.pk,
+                    "customer_id": 5678,
+                },
+            ),
+            acknowledge(state.payload),
+        ]
+        deliver(state)
+        fallback = self.post.call_args.args[0]
+        self.assertNotIn("recurring_activity", fallback)
+        self.assertEqual(fallback["administrators"], state.payload["administrators"])
+        self.assertEqual(fallback["payment_ids"], [])
+        state.refresh_from_db()
+        self.assertTrue(state.association_conflict)
+        self.post.side_effect = acknowledge
+        deliver(state)
+        self.assertNotIn("recurring_activity", self.post.call_args.args[0])
+        state.refresh_from_db()
+        self.assertTrue(state.association_conflict)
+        state = capture_existing(self.bill.pk)
+        self.assertNotIn("recurring_activity", state.payload)
+        deliver(state)
+        self.assertIn("recurring_activity", capture_existing(self.bill.pk).payload)
+
+    @override_settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True)
+    def test_activity_after_removal(self):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        data = snapshot(self.bill)
+        data.update(
+            revision=18,
+            state="expired",
+            paid_until=(timezone.now() - timedelta(days=30)).isoformat(),
+        )
+        apply_entitlement(data)
+        Billing.objects.filter(pk=self.bill.pk).update(state=Billing.STATE_TERMINATED)
+        self.assertNotIn("recurring_activity", capture_existing(self.bill.pk).payload)
+        self.bill.billinglog_set.create(event=BillingEvent.REMOVED)
+        state = capture_existing(self.bill.pk)
+        self.assertIn("recurring_activity", state.payload)
+        self.assertEqual(state.payload["state"], "terminated")
+
+    @override_settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True)
+    def test_activity_drift(self):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        self.bill.refresh_from_db()
+        for model, changes in (
+            (Billing, {"external_paid_until": timezone.now()}),
+            (
+                Billing,
+                {
+                    "plan": Plan.objects.create(
+                        name="Other", slug="other", price=1, yearly_price=10
+                    )
+                },
+            ),
+            (BillingSyncState, {"service_id": 987}),
+            (BillingSyncState, {"customer_id": 987}),
+            (BillingEntitlementState, {"subscription_id": 987}),
+            (BillingEntitlementState, {"revision": 987}),
+        ):
+            with self.subTest(changes=changes):
+                query = model.objects.filter(pk=self.bill.pk)
+                original = query.values(*changes).get()
+                query.update(**changes)
+                self.assertNotIn(
+                    "recurring_activity", capture_existing(self.bill.pk).payload
+                )
+                query.update(**original)
+        BillingEntitlementState.objects.filter(pk=self.bill.pk).delete()
+        self.assertNotIn("recurring_activity", capture_existing(self.bill.pk).payload)
+
+    @patch("wlhosted.integrations.tasks.capture_hosted_snapshot.delay")
+    def test_activity_refresh(self, enqueue):
+        self.run_action()
+        self.sync()
+        apply_entitlement(snapshot(self.bill))
+        Billing.objects.create(
+            plan=self.plan, payment_mode=Billing.PaymentMode.EXTERNAL
+        )
+        enqueue.reset_mock()
+        refresh_recurring_activity()
+        enqueue.assert_not_called()
+        with self.settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True):
+            refresh_recurring_activity()
+            enqueue.assert_called_once_with(self.bill.pk)
+            enqueue.reset_mock()
+            BillingEntitlementState.objects.all().delete()
+            refresh_recurring_activity()
+            enqueue.assert_not_called()
+
+    @override_settings(PAYMENT_RECURRING_ACTIVITY_ENABLED=True)
     def test_external_activity_and_website_children(self):
         self.run_action()
         self.sync()
@@ -536,13 +646,18 @@ class CheckoutTest(CheckoutFixture, TestCase):
         pending_payments()
         child.refresh_from_db()
         self.assertEqual(child.state, Payment.ACCEPTED)
-        self.assertNotIn(
-            str(child.pk), capture_existing(self.bill.pk).payload["payment_ids"]
+        Billing.objects.filter(pk=self.bill.pk).update(
+            payment={"all": [str(parent.pk), str(child.pk)]}
+        )
+        self.assertEqual(
+            capture_existing(self.bill.pk).payload["payment_ids"], [str(parent.pk)]
         )
         with self.settings(PAYMENT_WEBSITE_CHECKOUT_ENABLED=False):
             self.sync()
             self.bill.refresh_from_db()
             self.assertIsNotNone(checkout_url(self.bill, self.user))
+            with self.settings(PAYMENT_SNAPSHOT_ENABLED=False):
+                self.assertIsNone(checkout_url(self.bill, self.user))
         child.extra["billing"] = self.bill.pk
         self.assertEqual(ownership(child), Owner.CONFLICT)
 

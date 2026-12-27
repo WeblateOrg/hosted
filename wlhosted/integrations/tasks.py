@@ -42,7 +42,9 @@ from wlhosted.integrations.billing_evidence import (
     deferred_candidates,
 )
 from wlhosted.integrations.models import (
+    BillingEntitlementState,
     BillingSyncState,
+    CheckoutReservation,
     handle_received_payment,
     log_rejected_payment,
     sync_billing_customer_names,
@@ -345,9 +347,13 @@ def refresh_recurring_activity() -> None:
         and settings.PAYMENT_RECURRING_ACTIVITY_ENABLED
     ):
         for pk in (
-            Billing.objects.filter(payment_mode=Billing.PaymentMode.EXTERNAL)
+            Billing.objects.filter(
+                payment_mode=Billing.PaymentMode.EXTERNAL,
+                pk__in=CheckoutReservation.objects.filter(release_id=None).values("pk"),
+            )
+            .filter(pk__in=BillingEntitlementState.objects.values("pk"))
             .values_list("pk", flat=True)
-            .iterator()
+            .iterator(chunk_size=200)
         ):
             capture_hosted_snapshot.delay(pk)
 
