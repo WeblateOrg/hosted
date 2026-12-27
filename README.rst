@@ -982,3 +982,32 @@ from the website with
 ``./manage.py reconcile_hosted_entitlements --billing 42 --retry-failed``.
 Never remove billing locks or roll back to workers that process website
 children. Production conversion still requires explicit approval.
+
+Recurring activity troubleshooting
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The five-minute refresh selects external billings with a reservation and
+applied entitlement. Ordinary reconciliation continues for every billing.
+Use ``weblate hosted_checkout status --billing 42 --format=json`` to check
+the service, customer and acknowledgement. Compare the reservation,
+workspace, applied revision and subscription with the website publication.
+Check the plan, payment mode, lifecycle state and external paid end against
+the applied payload. Drift suppresses activity without changing coverage.
+A completed removal still follows the normal entitlement replay rules.
+
+In the sandbox, introduce a payment belonging to another payer. Verify
+that the conflict retry sends administrators and an empty payment list
+without activity, and that website renewal preparation stops immediately.
+Check ``BillingSyncState.association_conflict``. Reconcile the association
+before running ``weblate sync_hosted_billings 42`` again. Confirm a clean
+acknowledgement, then capture a fresh snapshot with the same command.
+Never edit the conflict flag or replay cached activity. Missing evidence
+blocks charges immediately and stopped updates expire after 15 minutes.
+
+Owners can withdraw website consent before transfer. A website rejection
+allows another attempt after at least 24 hours, with three failures per
+authorization and renewal boundary. Uncertain submissions require provider
+lookup. Keep ``./manage.py recurring_payments`` running on the website
+during a charge pause. It retries failed notices after 1, 2, 4 and 7 days.
+Check the website activation replay report for exhausted notices. The
+inactivity deadline starts only after successful customer notification.

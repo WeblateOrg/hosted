@@ -92,10 +92,10 @@ def allows_local(billing: Billing) -> bool:
 
 def checkout_url(billing: Billing, user: User) -> str | None:
     if (
-        not (
+        not settings.PAYMENT_SNAPSHOT_ENABLED
+        or not (
             (
                 settings.PAYMENT_WEBSITE_CHECKOUT_ENABLED
-                and settings.PAYMENT_SNAPSHOT_ENABLED
                 and settings.PAYMENT_ENTITLEMENT_ENABLED
             )
             or (

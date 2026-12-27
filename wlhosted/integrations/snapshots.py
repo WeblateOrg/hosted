@@ -69,6 +69,31 @@ def capture(billing_id: int, *, deleted: bool = False) -> BillingSyncState | Non
                 raise RetrySnapshot("Concurrent Hosted snapshot capture") from exc
 
 
+def consistent_activity(billing: Billing, applied: BillingEntitlementState) -> bool:
+    from wlhosted.integrations.authority import Authority, authority  # noqa: PLC0415
+    from wlhosted.integrations.entitlements import (  # noqa: PLC0415
+        EntitlementError,
+        matches_entitlement,
+        validate_entitlement,
+    )
+
+    payload = applied.payload
+    if not isinstance(payload, dict) or authority(billing) != Authority.EXTERNAL:
+        return False
+    try:
+        until = validate_entitlement(payload)
+    except EntitlementError:
+        return False
+    state = Billing.STATE_TERMINATED if until is None else Billing.STATE_ACTIVE
+    return (
+        payload["billing"] == billing.pk
+        and payload["service"] == applied.service_id
+        and payload["subscription"] == applied.subscription_id
+        and payload["revision"] == applied.revision
+        and matches_entitlement(billing, applied, state, until)
+    )
+
+
 def recurring_activity(
     billing: Billing, applied: BillingEntitlementState, now: datetime
 ) -> dict:
@@ -200,6 +225,7 @@ def capture_once(billing_id: int, *, deleted: bool = False) -> BillingSyncState 
                     pk=billing_id, service_id=lock.service_id
                 ).first()
             )
+            and consistent_activity(billing, applied)
         ):
             state.payload["recurring_activity"] = recurring_activity(
                 billing, applied, now
@@ -277,6 +303,14 @@ def send_payload(
     state: BillingSyncState, payload: dict[str, object]
 ) -> tuple[dict[str, object], bool]:
     conflict = False
+    if (
+        "recurring_activity" in payload
+        and BillingSyncState.objects.filter(
+            pk=state.pk, association_conflict=True
+        ).exists()
+    ):
+        payload = payload.copy()
+        payload.pop("recurring_activity")
     status, body = post_snapshot(payload)
     if status == 409:
         if body.get("error") == "payment_unavailable":
@@ -300,7 +334,9 @@ def send_payload(
             and type(conflict_customer) is int
             and conflict_customer > 0
         ):
-            status, body = post_snapshot({**payload, "payment_ids": []})
+            fallback = {**payload, "payment_ids": []}
+            fallback.pop("recurring_activity", None)
+            status, body = post_snapshot(fallback)
     if status != 200:
         raise SnapshotError(f"Billing {state.pk}: website returned HTTP {status}")
     return body, conflict
