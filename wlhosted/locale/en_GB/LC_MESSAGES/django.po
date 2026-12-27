@@ -12,7 +12,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-21 20:51+0000\n"
+"PO-Revision-Date: 2026-12-28 05:13+0000\n"
 "Last-Translator: Stuart Swales <skswales@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/"
 "weblate/hosted/en_GB/>\n"
@@ -49,6 +49,8 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"An earlier payment for billing %(billing)s is still open. Please contact "
+"support before starting another purchase."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -94,21 +96,21 @@ msgstr "Create billing plan"
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Commercial payments for this workspace are handled on the Weblate website."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Your payment on weblate.org"
+msgstr "Manage subscription on weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Checkout is temporarily unavailable while billing is being synchronised."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "View billing history and invoices"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
