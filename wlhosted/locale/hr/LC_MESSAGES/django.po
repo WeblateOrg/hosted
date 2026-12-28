@@ -11,7 +11,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-20 19:51+0000\n"
+"PO-Revision-Date: 2026-12-28 15:41+0000\n"
 "Last-Translator: Milo Ivir <milotype@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Croatian <https://hosted.weblate.org/projects/weblate/hosted/"
 "hr/>\n"
@@ -97,10 +97,8 @@ msgid ""
 msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Tvoje plaćanje na weblate.org"
+msgstr "Upravljaj pretplatom na weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
@@ -109,11 +107,11 @@ msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Pregled povijesti naplate i računa"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
-msgstr "Nova plan naplate"
+msgstr "Novi plan naplate"
 
 #: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
