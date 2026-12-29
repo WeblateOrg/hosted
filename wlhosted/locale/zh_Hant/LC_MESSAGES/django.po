@@ -14,13 +14,14 @@
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
 # Lee Vincent <vincentlee986@gmail.com>, 2026.
 # Lee Vincent <leevincent@users.noreply.hosted.weblate.org>, 2026.
+# jacky Lee <jackylee0246@users.noreply.hosted.weblate.org>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-20 19:51+0000\n"
-"Last-Translator: Lee Vincent <leevincent@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-29 15:42+0000\n"
+"Last-Translator: jacky Lee <jackylee0246@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/weblate/hosted/zh_Hant/>\n"
 "Language: zh_Hant\n"
@@ -55,7 +56,7 @@ msgstr "建立新的付費方案"
 msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
-msgstr ""
+msgstr "帳務 %(billing)s 尚有未結清的先前付款。在開始另一筆購買之前，請聯絡支援團隊。"
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
@@ -99,22 +100,20 @@ msgstr "建立付費方案"
 #: wlhosted/integrations/templates/hosted/create.html:17
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
-msgstr ""
+msgstr "此工作區的商業付款由 Weblate 網站處理。"
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "您於 weblate.org 的付款"
+msgstr "在 weblate.org 管理訂閱"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
-msgstr ""
+msgstr "帳單同步中，暫時無法使用結帳功能。"
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "查看帳單及發票紀錄"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
