@@ -24,13 +24,15 @@
 # Hosted Weblate user 54392 <hamburger2048@users.noreply.hosted.weblate.org>, 2026.
 # eer four <eer2026@yeah.net>, 2026.
 # serenmoon <serenmoon@users.noreply.hosted.weblate.org>, 2026.
+# reducedradius <137701630+flytothehighest@users.noreply.github.com>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-12-24 23:51+0000\n"
-"Last-Translator: serenmoon <serenmoon@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-30 14:34+0000\n"
+"Last-Translator: reducedradius "
+"<137701630+flytothehighest@users.noreply.github.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
 "projects/weblate/hosted/zh_Hans/>\n"
 "Language: zh_Hans\n"
@@ -112,10 +114,8 @@ msgid ""
 msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "您在 weblate.org 上的付款"
+msgstr "管理在 weblate.org 上的订阅"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
@@ -124,7 +124,7 @@ msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "查看账单及发票记录"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
