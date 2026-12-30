@@ -1,0 +1,60 @@
+name: Billing integration
+
+on:
+  pull_request:
+    paths:
+    - .github/workflows/billing*.yml
+    - scripts/billing*/**
+    - scripts/billing_integration.py
+    - scripts/website_release_contract.py
+    - wlhosted/**/*.py
+    - wlhosted/**/*.html
+    - pyproject.toml
+    - uv.lock
+  schedule:
+  - cron: 21 3 * * 2
+  workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        options: [full, compatibility, contract, smoke]
+        default: full
+      hosted:
+        description: Hosted revision (defaults to workflow SHA)
+        type: string
+      website:
+        description: Website revision
+        type: string
+        default: main
+      weblate:
+        description: Core revision
+        type: string
+        default: main
+      previous_hosted:
+        description: Previous Hosted SHA
+        type: string
+      previous_website:
+        description: Previous website SHA
+        type: string
+      previous_weblate:
+        description: Previous core SHA
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["contract","smoke"]' || github.event_name == 'schedule' && '["full","compatibility"]' || format('["{0}"]', inputs.suite)) }}
+    uses: $/.github/workflows/billing-run.yml
+    with:
+      suite: ${{ matrix.suite }}
+      hosted: ${{ inputs.hosted || github.sha }}
+      website: ${{ github.event_name == 'pull_request' && '6cd797ddf0e14f08681550a37f023d9fcbe127e7' || inputs.website || 'main' }}
+      weblate: ${{ inputs.weblate || 'main' }}
+      previous_hosted: ${{ inputs.previous_hosted }}
+      previous_website: ${{ inputs.previous_website }}
+      previous_weblate: ${{ inputs.previous_weblate }}

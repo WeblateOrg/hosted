@@ -1,0 +1,89 @@
+name: Run coordinated billing tests
+
+on:
+  workflow_call:
+    inputs:
+      suite:
+        required: true
+        type: string
+      hosted:
+        required: true
+        type: string
+      website:
+        required: true
+        type: string
+      weblate:
+        type: string
+        default: main
+      previous_hosted:
+        type: string
+      previous_website:
+        type: string
+      previous_weblate:
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+        ports:
+        - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: WeblateOrg/hosted
+        ref: ${{ inputs.hosted }}
+        path: hosted
+        fetch-depth: ${{ inputs.suite == 'compatibility' && '0' || '1' }}
+        persist-credentials: false
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: WeblateOrg/website
+        ref: ${{ inputs.website }}
+        path: website
+        fetch-depth: ${{ inputs.suite == 'compatibility' && '0' || '1' }}
+        persist-credentials: false
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: WeblateOrg/weblate
+        ref: ${{ inputs.weblate }}
+        path: weblate
+        fetch-depth: ${{ inputs.suite == 'compatibility' && '0' || '1' }}
+        persist-credentials: false
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.13'
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: 0.14.0
+        enable-cache: false
+    - name: Install system dependencies
+      run: |
+        sudo apt update
+        sudo apt install libcairo-dev gir1.2-pango-1.0 libgirepository-2.0-dev libacl1-dev gettext liblz4-dev libzstd-dev libxxhash-dev gir1.2-rsvg-2.0 libleptonica-dev libtesseract-dev libharfbuzz-subset0 libicu-dev postgresql-client
+        git config --global user.email "ci@example.com"
+        git config --global user.name "CI Job"
+    - name: Run billing gate
+      env:
+        PGHOST: 127.0.0.1
+        PGPASSWORD: postgres
+        SUITE: ${{ inputs.suite }}
+        OLD_HOSTED: ${{ inputs.previous_hosted }}
+        OLD_WEBSITE: ${{ inputs.previous_website }}
+        OLD_WEBLATE: ${{ inputs.previous_weblate }}
+      run: |
+        args=()
+        if [[ -n "$OLD_HOSTED" ]]; then args+=(--previous-hosted-ref "$OLD_HOSTED"); fi
+        if [[ -n "$OLD_WEBSITE" ]]; then args+=(--previous-website-ref "$OLD_WEBSITE"); fi
+        if [[ -n "$OLD_WEBLATE" ]]; then args+=(--previous-weblate-ref "$OLD_WEBLATE"); fi
+        python hosted/scripts/billing_integration.py "$SUITE" "${args[@]}"
