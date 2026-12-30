@@ -1011,3 +1011,21 @@ lookup. Keep ``./manage.py recurring_payments`` running on the website
 during a charge pause. It retries failed notices after 1, 2, 4 and 7 days.
 Check the website activation replay report for exhausted notices. The
 inactivity deadline starts only after successful customer notification.
+
+Coordinated billing verification (step 08)
+------------------------------------------
+
+Run the automated gates before the step 06 and 07 sandbox procedures.
+Use three sibling checkouts, Python 3.13 or 3.14, uv and a disposable local
+PostgreSQL server with permission to create databases. From Hosted run:
+
+.. code-block:: console
+
+   python3 scripts/billing_integration.py contract
+   python3 scripts/billing_integration.py smoke
+   python3 scripts/billing_integration.py full
+   python3 scripts/billing_integration.py compatibility
+
+See the `integration guide <BILLING-TESTS.rst>`_ for revision selection,
+the verification matrix, failure diagnostics and remaining sandbox checks.
+The gates use synthetic payments. They do not authorize deployment.
