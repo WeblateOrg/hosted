@@ -4,14 +4,14 @@
 # tryvseu <tryvseu@tuta.io>, 2023.
 # Vinjar Drage <vinjardrage@gmail.com>, 2024.
 # Automatic translation add-on <noreply-addon-autotranslate@weblate.org>, 2026.
+# Roy-Magne Mo <gaupe@users.noreply.hosted.weblate.org>, 2027.
 msgid ""
 msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2026-05-30 00:36+0000\n"
-"Last-Translator: Automatic translation add-on <noreply-addon-"
-"autotranslate@weblate.org>\n"
+"PO-Revision-Date: 2027-01-01 23:44+0000\n"
+"Last-Translator: Roy-Magne Mo <gaupe@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Norwegian Nynorsk <https://hosted.weblate.org/projects/"
 "weblate/hosted/nn/>\n"
 "Language: nn\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.6.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 #: wlhosted/integrations/forms.py:87
 msgid "E-mail"
@@ -133,11 +133,11 @@ msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
-msgstr ""
+msgstr "Noverande plan"
 
 #: wlhosted/integrations/templates/hosted/create.html:70
 msgid "Hosted strings limit"
-msgstr ""
+msgstr "Grense for strengar i drift"
 
 #: wlhosted/integrations/templates/hosted/create.html:75
 #: wlhosted/integrations/templates/hosted/create.html:85
@@ -152,11 +152,11 @@ msgstr ""
 
 #: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
-msgstr ""
+msgstr "Grense for språk"
 
 #: wlhosted/integrations/templates/hosted/create.html:100
 msgid "Projects limit"
-msgstr ""
+msgstr "Grense for prosjekt"
 
 #: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
@@ -210,7 +210,7 @@ msgstr ""
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:19
 msgid "Check your billing status"
-msgstr ""
+msgstr "Kontroller faktureringsstatusen din"
 
 #: wlhosted/integrations/templates/mail/billing_paid_subject.txt:2
 msgid "Your billing plan was paid"
