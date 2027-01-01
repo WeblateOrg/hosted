@@ -10,7 +10,7 @@ msgstr ""
 "Project-Id-Version: Hosted Weblate\n"
 "Report-Msgid-Bugs-To: https://hosted.weblate.org/projects/weblate/hosted/\n"
 "POT-Creation-Date: 2026-12-25 21:03-0600\n"
-"PO-Revision-Date: 2027-01-01 23:44+0000\n"
+"PO-Revision-Date: 2027-01-01 23:51+0000\n"
 "Last-Translator: Roy-Magne Mo <gaupe@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Norwegian Nynorsk <https://hosted.weblate.org/projects/"
 "weblate/hosted/nn/>\n"
@@ -35,11 +35,11 @@ msgstr "Fakturering"
 
 #: wlhosted/integrations/forms.py:99
 msgid "Choose the billing plan you want to update"
-msgstr ""
+msgstr "Vel betalingsplanen du vil oppdatere"
 
 #: wlhosted/integrations/forms.py:100
 msgid "Create new billing plan"
-msgstr ""
+msgstr "Opprett ny betalingsplan"
 
 #: wlhosted/integrations/forms.py:155
 #, python-format
@@ -47,25 +47,29 @@ msgid ""
 "An earlier payment for billing %(billing)s is still open. Please contact "
 "support before starting another purchase."
 msgstr ""
+"Ei tidlegare betaling for fakturering %(billing)s er framleis open. Ta "
+"kontakt med brukarstøtta før du startar eit nytt kjøp."
 
 #: wlhosted/integrations/forms.py:167
 msgid ""
 "Could not confirm the billing customer. Please retry this billing later."
 msgstr ""
+"Klarte ikkje stadfeste kunden for faktureringa. Prøv denne faktureringa på "
+"nytt seinare."
 
 #: wlhosted/integrations/forms.py:174
 #: wlhosted/integrations/templates/hosted/create.html:25
 msgid "New Hosted payments are temporarily paused."
-msgstr ""
+msgstr "Nye betalingar for Hosted Weblate er mellombels stansa."
 
 #: wlhosted/integrations/forms.py:191
 msgid "You cannot purchase this billing plan."
-msgstr ""
+msgstr "Du kan ikkje kjøpe denne betalingsplanen."
 
 #: wlhosted/integrations/forms.py:220 wlhosted/integrations/views.py:412
 #: wlhosted/integrations/views.py:497
 msgid "This billing is unavailable for local checkout."
-msgstr ""
+msgstr "Denne faktureringa kan ikkje betalast her."
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:4
 msgid "Web-based <strong>continuous</strong> localization"
@@ -73,63 +77,64 @@ msgstr "Nettbasert <strong>kontinuerleg</strong> lokalisering"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:7
 msgid "Sign in here to access our services:"
-msgstr ""
+msgstr "Logg inn her for å få tilgang til tenestene våre:"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:14
 msgid "Weblate customer care portal"
-msgstr ""
+msgstr "Kundestøtteportalen til Weblate"
 
 #: wlhosted/integrations/templates/accounts/snippets/login-about.html:17
 msgid "Weblate commercial services management"
-msgstr ""
+msgstr "Administrasjon av kommersielle Weblate-tenester"
 
 #: wlhosted/integrations/templates/hosted/create.html:7
 msgid "Create billing plan"
-msgstr ""
+msgstr "Opprett betalingsplan"
 
 #: wlhosted/integrations/templates/hosted/create.html:17
 msgid ""
 "Commercial payments for this workspace are handled on the Weblate website."
 msgstr ""
+"Kommersielle betalingar for dette arbeidsområdet vert handterte på "
+"nettstaden til Weblate."
 
 #: wlhosted/integrations/templates/hosted/create.html:18
-#, fuzzy
-#| msgid "Your payment on weblate.org"
 msgid "Manage subscription on weblate.org"
-msgstr "Betalinga di på weblate.org"
+msgstr "Handter abonnementet på weblate.org"
 
 #: wlhosted/integrations/templates/hosted/create.html:20
 msgid ""
 "Checkout is temporarily unavailable while billing is being synchronized."
 msgstr ""
+"Betaling er mellombels utilgjengeleg medan faktureringa vert synkronisert."
 
 #: wlhosted/integrations/templates/hosted/create.html:22
 msgid "View billing history and invoices"
-msgstr ""
+msgstr "Vis faktureringshistorikk og fakturaar"
 
 #: wlhosted/integrations/templates/hosted/create.html:31
 msgid "New billing plan"
-msgstr ""
+msgstr "Ny betalingsplan"
 
 #: wlhosted/integrations/templates/hosted/create.html:33
 msgid "Please choose a hosting plan that fits the size of your project."
-msgstr ""
+msgstr "Vel ein driftsplan som passar til storleiken på prosjektet ditt."
 
 #: wlhosted/integrations/templates/hosted/create.html:38
 msgid "Current billing status"
-msgstr ""
+msgstr "Gjeldande faktureringsstatus"
 
 #: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small for your project."
-msgstr ""
+msgstr "For liten for prosjektet ditt."
 
 #: wlhosted/integrations/templates/hosted/create.html:60
 msgid "Too small"
-msgstr ""
+msgstr "For liten"
 
 #: wlhosted/integrations/templates/hosted/create.html:62
 msgid "Selected plan"
-msgstr ""
+msgstr "Vald plan"
 
 #: wlhosted/integrations/templates/hosted/create.html:64
 msgid "Current plan"
@@ -148,7 +153,7 @@ msgstr "Uavgrensa"
 
 #: wlhosted/integrations/templates/hosted/create.html:80
 msgid "Source strings limit"
-msgstr ""
+msgstr "Grense for kjeldestrengar"
 
 #: wlhosted/integrations/templates/hosted/create.html:90
 msgid "Languages limit"
@@ -161,18 +166,18 @@ msgstr "Grense for prosjekt"
 #: wlhosted/integrations/templates/hosted/create.html:123
 #, python-format
 msgid "%(price)s EUR / month"
-msgstr ""
+msgstr "%(price)s EUR / månad"
 
 #: wlhosted/integrations/templates/hosted/create.html:125
 #: wlhosted/integrations/templates/hosted/create.html:136
 #, python-format
 msgid "%(price)s EUR including VAT"
-msgstr ""
+msgstr "%(price)s EUR inkludert moms"
 
 #: wlhosted/integrations/templates/hosted/create.html:134
 #, python-format
 msgid "%(price)s EUR / year"
-msgstr ""
+msgstr "%(price)s EUR / år"
 
 #: wlhosted/integrations/templates/hosted/create.html:147
 msgid ""
@@ -180,6 +185,9 @@ msgid ""
 "source string is a text unit defined in a translation format, it can be a "
 "word, sentence or paragraph."
 msgstr ""
+"Prisen er basert på talet på kjeldestrengar og målspråk. Ein kjeldestreng er "
+"ei teksteining definert i eit omsetjingsformat. Det kan vere eit ord, ei "
+"setning eller eit avsnitt."
 
 #: wlhosted/integrations/templates/hosted/create.html:150
 msgid "All listed prices exclude VAT."
@@ -202,11 +210,11 @@ msgstr ""
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:6
 msgid "Thank you for the payment, your billing is now paid."
-msgstr ""
+msgstr "Takk for betalinga, faktureringa di er no betalt."
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:8
 msgid "This billing plan covers following projects:"
-msgstr ""
+msgstr "Denne betalingsplanen omfattar desse prosjekta:"
 
 #: wlhosted/integrations/templates/mail/billing_paid.html:19
 msgid "Check your billing status"
@@ -214,17 +222,19 @@ msgstr "Kontroller faktureringsstatusen din"
 
 #: wlhosted/integrations/templates/mail/billing_paid_subject.txt:2
 msgid "Your billing plan was paid"
-msgstr ""
+msgstr "Betalingsplanen din er betalt"
 
 #: wlhosted/integrations/views.py:335 wlhosted/integrations/views.py:424
 msgid "No matching payment found."
-msgstr ""
+msgstr "Fann inga betaling som passar."
 
 #: wlhosted/integrations/views.py:345
 msgid ""
 "Thank you for purchasing a hosting plan, the payment for it is pending and "
 "will be processed in the background."
 msgstr ""
+"Takk for at du kjøpte ein driftsplan. Betalinga ventar og vert handsama i "
+"bakgrunnen."
 
 #: wlhosted/integrations/views.py:360
 msgid "The payment was rejected: {}"
@@ -239,14 +249,15 @@ msgid ""
 "Your payment was received and needs review. Your hosting plan has not "
 "changed."
 msgstr ""
+"Betalinga di er motteken og må gjennomgåast. Driftsplanen din er ikkje endra."
 
 #: wlhosted/integrations/views.py:387
 msgid "Thank you for purchasing a hosting plan, it is now active."
-msgstr ""
+msgstr "Takk for at du kjøpte ein driftsplan. Han er no aktiv."
 
 #: wlhosted/integrations/views.py:430
 msgid "Payments are temporarily inactive."
-msgstr ""
+msgstr "Betalingar er mellombels slått av."
 
 #: wlhosted/payments/backends.py:181
 msgid "IBAN bank transfer"
@@ -258,15 +269,15 @@ msgstr "Betalingskort"
 
 #: wlhosted/payments/models.py:81
 msgid "PDF + XML"
-msgstr ""
+msgstr "PDF + XML"
 
 #: wlhosted/payments/models.py:82
 msgid "PDF only"
-msgstr ""
+msgstr "Berre PDF"
 
 #: wlhosted/payments/models.py:83
 msgid "XML only"
-msgstr ""
+msgstr "Berre XML"
 
 #: wlhosted/payments/models.py:92
 msgid "European VAT ID"
@@ -283,7 +294,7 @@ msgstr "Skatteregistrering"
 #: wlhosted/payments/models.py:110
 msgid ""
 "Please fill in your tax registration if it should appear on the invoice."
-msgstr "Fyll inn skatteregistreringa di viss den skal bli vist på fakturaen."
+msgstr "Fyll inn skatteregistreringa di viss ho skal bli vist på fakturaen."
 
 #: wlhosted/payments/models.py:116
 msgid "Company or individual name"
@@ -295,17 +306,15 @@ msgstr "Adresse"
 
 #: wlhosted/payments/models.py:126
 msgid "Additional address information"
-msgstr ""
+msgstr "Tilleggsopplysningar om adressa"
 
 #: wlhosted/payments/models.py:132
 msgid "Postcode and city"
 msgstr "Postnummer og stad"
 
 #: wlhosted/payments/models.py:137
-#, fuzzy
-#| msgid "Postcode and city"
 msgid "Postcode"
-msgstr "Postnummer og stad"
+msgstr "Postnummer"
 
 #: wlhosted/payments/models.py:141
 msgid "Country"
@@ -361,11 +370,9 @@ msgid "Payment processed"
 msgstr "Betaling handsama"
 
 #: wlhosted/payments/models.py:273
-#, fuzzy
-#| msgid "Payment cancelled"
 msgctxt "Payment state"
 msgid "Cancelled"
-msgstr "Avbraut betalinga"
+msgstr "Avbroten"
 
 #: wlhosted/payments/validators.py:36
 msgid "{} is not a valid country code for any European Union member."
@@ -378,6 +385,8 @@ msgstr "{} samsvarar ikkje med moms-ID-spesifikasjonane til landet."
 #: wlhosted/payments/validators.py:48
 msgid "VAT ID validation service unavailable for {}, please try again later."
 msgstr ""
+"Tenesta for validering av moms-ID er ikkje tilgjengeleg for {}. Prøv igjen "
+"seinare."
 
 #: wlhosted/payments/validators.py:51
 msgid "{} is not a valid VAT ID."
